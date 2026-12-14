@@ -31,7 +31,7 @@ The published submission-level communication total is not divided by node count.
 
 ## Public data schema
 
-The site reads only `data/leaderboard.json` (schema version 2):
+The site reads only `data/leaderboard.json` (schema version 3):
 
 - `generated_at`
 - `validation.entries[]`

@@ -1,14 +1,24 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "generated_at": null,
   "validation": {
     "task_count": 28,
-    "ranking_method": "Codabench-compatible per-function fractional average rank over complete 28-task exports",
+    "ranking_method": "Codabench native avg_rank with per-function eligibility gates",
+    "eligibility_policy": {
+      "consensus_total_disagreement_strict_lt": 0.001,
+      "communication_population_per_node_strict_lt": 1750000,
+      "both_seeds_must_pass": true
+    },
     "entries": []
   },
   "test": {
     "task_count": 28,
-    "ranking_method": "Codabench-compatible per-function fractional average rank over complete 28-task exports",
+    "ranking_method": "Codabench native avg_rank with per-function eligibility gates",
+    "eligibility_policy": {
+      "consensus_total_disagreement_strict_lt": 0.001,
+      "communication_population_per_node_strict_lt": 1750000,
+      "both_seeds_must_pass": true
+    },
     "entries": []
   }
 }

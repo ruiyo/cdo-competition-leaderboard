@@ -57,7 +57,7 @@ The organizer-side utilities are maintained in the private repository `ruiyo/cdo
 
 Both utilities run only in the private organizer environment. The public Pages repository must never receive the release manifest, raw parent exports, scoring archives, or private rank references.
 
-Codabench API retrieval and sanitized export generation are implemented as private command-line utilities. Scheduled GitHub Actions execution and cross-repository publication still require the organizer to configure the phase IDs and narrowly scoped credentials as private GitHub Actions secrets; secrets must never appear in source files.
+Codabench API retrieval, sanitized export generation, and a daily scheduled/manual synchronization workflow are implemented in the private organizer repository (`.github/workflows/sync-public-leaderboard.yml`). Activation requires the Validation and Test Phase IDs (repository variables or manual workflow inputs), `CODABENCH_API_TOKEN` and `PAGES_PUBLISH_TOKEN` (private Actions secrets), plus the current hosted-release workflow run ID. The publish token needs Contents: write on this Pages repository. Secrets must never appear in source files.
 
 ## Status
 

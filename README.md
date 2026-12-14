@@ -68,6 +68,7 @@ Codabench API retrieval, sanitized export generation, and a daily scheduled/manu
 - [x] Private 28-task report validator and public-data exporter
 - [x] Synthetic privacy and aggregation regression tests (running in private CI)
 - [ ] Historical MASOIE / CCSA-DES parent exports ingested and reconciled
-- [ ] Codabench API adapter and automatic synchronization
-- [ ] Cross-repository publish credential and scheduled/triggered publication
+- [x] Private Codabench API adapter and native-rank parity validator
+- [x] Private daily/manual synchronization workflow and sanitized cross-repository publisher
+- [ ] Configure Codabench token, publish token, and Validation/Test Phase IDs
 - [ ] First live-data end-to-end verification

@@ -1,49 +1,71 @@
 # CDO Competition Leaderboard
 
-Public leaderboard frontend for the Distributed Consensus Black-Box Optimization competition.
+Public GitHub Pages mirror for the Distributed Consensus Black-Box Optimization competition.
 
 ## Architecture
 
-- Codabench remains the authority for submissions, task execution, and official scoring.
-- A private GitHub Actions synchronization process reads Codabench results, associates each root submission with its 28 child tasks, validates completeness, computes aggregate rankings, and publishes sanitized data.
-- GitHub Pages serves this static site. No Codabench server patching or self-hosting is required.
+- **Codabench** is authoritative for submissions, task execution, scoring, and its native Overall Average Rank.
+- **Private organizer pipeline** validates each root submission's 28 child-task reports, independently checks the two-seed aggregation, recomputes per-function fractional ranks, and exports only sanitized summary metrics.
+- **GitHub Pages** serves the static public mirror. Hidden Test task identifiers, seed values, node-level data, source hashes, and raw scoring reports remain private.
 
-The site provides Validation and Test tracks, algorithm search, per-task detail expansion, CSV export, Fitness, consensus disagreement, communication metrics, and Overall Average Rank.
+## Official ranking contract
 
-## Ranking and eligibility contract
+- Each phase contains 28 function Tasks, one algorithm upload, and two fixed seeds per function.
+- Each Task's Fitness is the arithmetic mean of the two fixed-seed Fitness values.
+- The 28 functions have distinct leaderboard columns: `F1_mean_fitness` through `F28_mean_fitness`.
+- Each function is ranked independently in ascending Fitness order. Ties use fractional average rank.
+- Overall Average Rank is the arithmetic mean of the 28 per-function fractional ranks. Lower is better.
+- Raw Fitness values from different functions are never summed or averaged.
+- Codabench remains the source of truth for its native ranking and incomplete-submission penalties. This mirror publishes only submissions whose 28 task reports have all passed organizer-side validation.
 
-- Official ranking is Fitness-based at the function/task level.
-- The stop-consensus threshold is D < 1e-8, with three consecutive stable checks required for stopping.
-- Ranking eligibility uses the separate final-disagreement threshold D < 1e-3.
-- Communication eligibility uses P/N < 1,750,000, where P is the cumulative number of population-individual transmissions (P = sum of K_m).
-- Consensus and communication are additional reported metrics; they do not replace Fitness as the official ranking score.
-- A submission is not ranked until all 28 tasks have valid results.
+## Metrics
 
-## Privacy
+- **Fitness:** displayed per function; no cross-function raw-Fitness average is calculated.
+- **Consensus disagreement:** per-function mean of the two seed-level disagreement values, with the overall display shown as a descriptive average across 28 functions.
+- **Consensus pass rate:** fraction of the two fixed-seed runs per function that stopped through the verified consensus condition, aggregated over 56 runs.
+- **Communication cost:** the evaluator's `communication_cost_total`, representing successful message transmissions multiplied by the population-individual count. Per-function values are averaged over the two fixed seeds; the submission total is the sum across 28 functions.
+- **FEs:** available in per-function report data for auditing, but not used as a ranking metric.
 
-Only sanitized aggregate records may be published through data/leaderboard.json. Never publish Codabench API tokens, raw scoring archives, scores.json, task_report.json, hidden Test function definitions/identifiers/seeds/topology/configuration, source hashes, private evaluator files, or internal execution logs.
+The communication total is not divided by the node count. Do not substitute message-event count alone or `communication_cost_mean` for the population-individual transmission total.
+
+## Public data schema
+
+The site reads only `data/leaderboard.json` (schema version 2):
+
+- `generated_at`
+- `validation.entries[]`
+- `test.entries[]`
+
+Each entry contains rank, algorithm display label, Overall Average Rank, 28/28 completion status, consensus rate, average disagreement, total communication cost, and 28 sanitized per-function records. Test records use public labels F1–F28; hidden case IDs, seeds, node counts, topology, matrices, source hashes, and raw reports are omitted.
+
+Never publish Codabench API tokens, raw scoring archives, `scores.json`, `task_report.json`, hidden function definitions/identifiers, fixed seeds, task input files, prediction files, evaluator files, source hashes, or internal execution logs.
 
 ## GitHub Pages
 
 1. Open Settings -> Pages in this repository.
 2. Set the deployment source to GitHub Actions.
-3. Push to main or run the Deploy leaderboard site workflow manually.
-4. Expected URL: https://ruiyo.github.io/cdo-competition-leaderboard/
+3. Push to `main) or run the Deploy leaderboard site workflow manually.
+4. Site: https://ruiyo.github.io/cdo-competition-leaderboard/
 
-## Private synchronization configuration
+## Synchronization
 
-The private synchronization workflow requires CODABENCH_BASE_URL, CODABENCH_VALIDATION_PHASE_ID, CODABENCH_TEST_PHASE_ID, CODABENCH_API_TOKEN, PAGES_REPOSITORY=ruiyo/cdo-competition-leaderboard, and a narrowly scoped publish credential for this repository.
+The organizer-side export utility is maintained in the private repository `ruiyo/cdo-competition-private`:
 
-The Codabench integration reads phase leaderboard data and downloads scoring reports in batches. Keep all credentials in private GitHub Actions secrets.
+`scripts/build_public_leaderboard.py`
+
+It accepts the frozen release manifest and administrator-exported parent task-report folders, verifies all 28 tasks and two seed records, then writes a sanitized phase JSON. It must run only in the private organizer environment. The public Pages repository must never receive the manifest or raw parent exports.
+
+Automated Codabench API retrieval and cross-repository publication are a separate integration step. Credentials must be stored as private GitHub Actions secrets, never in source files.
 
 ## Status
 
-- [x] Public leaderboard UI scaffold
-- [x] Validation/Test track switch
-- [x] Search and CSV export
-- [x] Per-task detail display
-- [x] GitHub Pages deployment workflow
-- [ ] Codabench synchronization worker and Scoring v3 report parser
-- [ ] Ranking parity and data-integrity tests
-- [ ] Configure private Actions secrets and phase IDs
-- [ ] First live synchronization and end-to-end verification
+- [x] GitHub Pages frontend and Validation/Test switch
+- [x] Search, per-function details, and CSV summary export
+- [x] Sanitized public data schema v2
+- [x] Deployment workflow
+- [x] Private 28-task report validator and public-data exporter
+- [x] Synthetic privacy and aggregation regression tests (running in private CI)
+- [ ] Historical MASOIE / CCSA-DES parent exports ingested and reconciled
+- [ ] Codabench API adapter and automatic synchronization
+- [ ] Cross-repository publish credential and scheduled/triggered publication
+- [ ] First live-data end-to-end verification

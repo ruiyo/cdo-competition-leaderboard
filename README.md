@@ -44,7 +44,7 @@ Never publish Codabench API tokens, raw scoring archives, `scores.json`, `task_r
 
 1. Open Settings -> Pages in this repository.
 2. Set the deployment source to GitHub Actions.
-3. Push to `main) or run the Deploy leaderboard site workflow manually.
+3. Push to `main` or run the Deploy leaderboard site workflow manually.
 4. Site: https://ruiyo.github.io/cdo-competition-leaderboard/
 
 ## Synchronization

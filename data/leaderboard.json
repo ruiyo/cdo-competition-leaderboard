@@ -1,6 +1,14 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_at": null,
-  "validation": {"task_count": 28, "entries": []},
-  "test": {"task_count": 28, "entries": []}
+  "validation": {
+    "task_count": 28,
+    "ranking_method": "Codabench-compatible per-function fractional average rank over complete 28-task exports",
+    "entries": []
+  },
+  "test": {
+    "task_count": 28,
+    "ranking_method": "Codabench-compatible per-function fractional average rank over complete 28-task exports",
+    "entries": []
+  }
 }

@@ -5,7 +5,7 @@ Public GitHub Pages mirror for the Distributed Consensus Black-Box Optimization 
 ## Architecture
 
 - **Codabench** is authoritative for submissions, task execution, scoring, and its native Overall Average Rank.
-- **Private organizer pipeline** validates each root submission's 28 child-task reports, independently checks the two-seed aggregation, recomputes per-function fractional ranks, and exports only sanitized summary metrics.
+- **Private organizer pipeline** reads Codabench's native phase leaderboard, independently reconstructs its per-function fractional ranks (including the platform's missing-score penalty for incomplete submissions), verifies the native `overall_avg_rank`, downloads and validates the 28 child-task Scoring Result archives for complete submissions, and exports only sanitized summary metrics.
 - **GitHub Pages** serves the static public mirror. Hidden Test task identifiers, seed values, node-level data, source hashes, and raw scoring reports remain private.
 
 ## Official ranking contract
@@ -14,7 +14,8 @@ Public GitHub Pages mirror for the Distributed Consensus Black-Box Optimization 
 - Each Task's Fitness is the arithmetic mean of the two fixed-seed Fitness values.
 - The 28 functions have distinct leaderboard columns: `F1_mean_fitness` through `F28_mean_fitness`.
 - Each function is ranked independently in ascending Fitness order. Ties use fractional average rank.
-- Overall Average Rank is the arithmetic mean of the 28 per-function fractional ranks. Lower is better.
+- Missing function scores receive Codabench's worst-rank penalty (the number of leaderboard submissions), so incomplete submissions can affect the ranks of complete submissions.
+- Overall Average Rank is the arithmetic mean of the 28 per-function fractional ranks. Lower is better. The mirror uses Codabench's native `overall_avg_rank` after independent parity verification.
 - Raw Fitness values from different functions are never summed or averaged.
 - Codabench remains the source of truth for its native ranking and incomplete-submission penalties. This mirror publishes only submissions whose 28 task reports have all passed organizer-side validation.
 
@@ -49,13 +50,14 @@ Never publish Codabench API tokens, raw scoring archives, `scores.json`, `task_r
 
 ## Synchronization
 
-The organizer-side export utility is maintained in the private repository `ruiyo/cdo-competition-private`:
+The organizer-side utilities are maintained in the private repository `ruiyo/cdo-competition-private`:
 
-`scripts/build_public_leaderboard.py`
+- `scripts/codabench_sync.py` fetches the Codabench phase leaderboard, checks native-rank parity, downloads the 28 child Scoring Result archives, and extracts private `task_report.json` files.
+- `scripts/build_public_leaderboard.py` validates all 28 tasks and both fixed-seed records, combines the validated metrics with Codabench's native ranks, and writes a sanitized phase JSON.
 
-It accepts the frozen release manifest and administrator-exported parent task-report folders, verifies all 28 tasks and two seed records, then writes a sanitized phase JSON. It must run only in the private organizer environment. The public Pages repository must never receive the manifest or raw parent exports.
+Both utilities run only in the private organizer environment. The public Pages repository must never receive the release manifest, raw parent exports, scoring archives, or private rank references.
 
-Automated Codabench API retrieval and cross-repository publication are a separate integration step. Credentials must be stored as private GitHub Actions secrets, never in source files.
+Codabench API retrieval and sanitized export generation are implemented as private command-line utilities. Scheduled GitHub Actions execution and cross-repository publication still require the organizer to configure the phase IDs and narrowly scoped credentials as private GitHub Actions secrets; secrets must never appear in source files.
 
 ## Status
 

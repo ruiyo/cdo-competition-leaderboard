@@ -23,10 +23,10 @@ Public GitHub Pages mirror for the Distributed Consensus Black-Box Optimization 
 - **Fitness:** displayed per function; no cross-function raw-Fitness average is calculated.
 - **Consensus disagreement:** per-function mean of the two seed-level disagreement values, with the overall display shown as a descriptive average across 28 functions.
 - **Consensus pass rate:** fraction of the two fixed-seed runs per function that stopped through the verified consensus condition, aggregated over 56 runs.
-- **Communication cost:** the evaluator's `communication_cost_total`, representing successful message transmissions multiplied by the population-individual count. Per-function values are averaged over the two fixed seeds; the submission total is the sum across 28 functions.
+- **Communication volume:** the evaluator's `communicated_population_total`, equal to the sum of population individuals carried by successfully sent messages (P = sum over successful messages of K_m). Per-function values are averaged over the two fixed seeds; the submission total is the sum across 28 functions.
 - **FEs:** available in per-function report data for auditing, but not used as a ranking metric.
 
-The communication total is not divided by the node count. Do not substitute message-event count alone or `communication_cost_mean` for the population-individual transmission total.
+The communication total is not divided by the node count. Do not substitute message-event count alone, the legacy additive `communication_cost_total` (events + population transmissions), or `communication_cost_mean` for the population-individual transmission total.
 
 ## Public data schema
 
@@ -36,7 +36,7 @@ The site reads only `data/leaderboard.json` (schema version 2):
 - `validation.entries[]`
 - `test.entries[]`
 
-Each entry contains rank, algorithm display label, Overall Average Rank, 28/28 completion status, consensus rate, average disagreement, total communication cost, and 28 sanitized per-function records. Test records use public labels F1–F28; hidden case IDs, seeds, node counts, topology, matrices, source hashes, and raw reports are omitted.
+Each entry contains rank, algorithm display label, Overall Average Rank, 28/28 completion status, consensus rate, average disagreement, total communication volume, and 28 sanitized per-function records. Test records use public labels F1–F28; hidden case IDs, seeds, node counts, topology, matrices, source hashes, and raw reports are omitted.
 
 Never publish Codabench API tokens, raw scoring archives, `scores.json`, `task_report.json`, hidden function definitions/identifiers, fixed seeds, task input files, prediction files, evaluator files, source hashes, or internal execution logs.
 

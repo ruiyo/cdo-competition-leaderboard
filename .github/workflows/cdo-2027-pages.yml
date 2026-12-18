@@ -1,0 +1,48 @@
+name: CDO 2027 standings
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cdo-2027-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Offline tests
+        working-directory: cdo2027
+        run: python3 -B -m unittest -q
+      - name: Download and verify scoring reports
+        working-directory: cdo2027
+        env:
+          CODABENCH_API_TOKEN: ${{ secrets.CODABENCH_API_TOKEN }}
+          CDO_OVERRIDES: ${{ secrets.CDO_OVERRIDES }}
+          TEST_ID: ${{ vars.CDO_TEST_ID }}
+          TEST_PHASE: ${{ vars.CDO_TEST_PHASE }}
+        run: python3 -B cloud.py
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: cdo2027/public
+          retention-days: 1
+  deploy:
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish verified pages
+        id: deployment
+        uses: actions/deploy-pages@v4

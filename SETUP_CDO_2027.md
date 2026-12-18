@@ -1,0 +1,12 @@
+# GitHub Pages 云端积分榜
+
+适用于 ruiyo/cdo-competition-leaderboard 的 main 分支。新工作流会替换该仓库整个在线 Pages 站点，旧版源文件仍在。先保存原站点配置并停用与本工作流冲突的旧发布任务。仅把本包中的文件加入仓库。不要上传原竞赛包、私有报告、Token、审核记录或本地配置。确认对外发布队伍名、合格 Fitness、积分符合竞赛公开范围。
+
+1. 解压，保留 .github/workflows/cdo-2027-pages.yml 和 cdo2027/ 的相对路径。可在本地克隆的仓库根目录复制这两项后，用 git add .github/workflows/cdo-2027-pages.yml cdo2027，再提交推送至 main。无需手动运行服务器。用网页上传时注意 .github 可能被隐藏，可用 Add file → Create new file 手工创建工作流路径。
+2. Settings → Pages → Build and deployment → Source 选 GitHub Actions。Settings → Actions → General 允许仓库运行 GitHub 官方 Actions。限制 main 写权限，审核工作流和代码修改，不要允许不可信人员执行可访问密钥的代码。
+3. Settings → Secrets and variables → Actions → Secrets → New repository secret，名称 CODABENCH_API_TOKEN，值为创建者或协作者的 Token 本身。不要加 Token 前缀或引号。公开仓库的运行日志和构建产物可能被查看，切勿打印响应、密钥和私有数据。
+4. Actions → CDO 2027 standings → Run workflow，选 main。在 deploy 任务查看实际 URL。默认仅开启 Validation 18987 / 32132，预期 https://ruiyo.github.io/cdo-competition-leaderboard/validation/ 。目前没有提交时将看到空榜。首次发布前应核对是否已有自定义域名。
+5. Test 需启用时，在 Actions → Variables 添加 CDO_TEST_ID 为测试竞赛编号，只有多阶段才需设置 CDO_TEST_PHASE。变量生效后下一次发布会公开 /test/ 的合格 Fitness 和积分。若要延后公布则不要提前配置。Codabench Pages 中加入对应榜单链接。官方积分数据未写回 Codabench。
+6. 每小时第 7、22、37、52 分钟触发。忙时可能延迟或跳过，留意 Actions 的运行状态和页面 UTC 时间。公开仓库 60 天没有活动会自动停用定时工作流，请在赛季内定期检查并重新启用。工作流只允许 main 的 schedule 和手动触发，不接受 PR 事件。云端每轮使用新机器，不上传报告缓存，每次重新下载完整提交的报告。大量参赛者时可能较慢，可调低频率或部署持久化私有同步服务。出现 API 或下载失败时检查 build，整个发布步骤会跳过。不要通过公开日志排查敏感内容。
+7. 例外审核沿用 v2.0 的 overrides.json 格式。需要时将 JSON 全文保存到可选的 Actions Secret CDO_OVERRIDES ，请勿提交到仓库。示例 {"validation":{"teams":{"alice":"Lab A"},"rejected":[],"ignore":[],"replacements":{},"references":{}},"test":{}} 。多组织账户需明确归属，平台失败待复核。创建者提交原版 MASOIE/CCSA-DES 可按源码摘要识别，协作者参考提交可用 references 指定。上线前核对首批真实队伍、原始报告和计分。截止后使用原私有工具 final 审核，云端页面保持 Provisional。
+8. 停用时在 Actions 对该工作流选择 Disable workflow。停用同步不会下线既有站点，需另行在 Pages 设置取消发布或恢复原发布方式。离线测试进入 cdo2027 目录运行 python -B -m unittest -v。

@@ -9,7 +9,7 @@ def state(item):
     if v in ('running','scoring','preparing','processing'):return 'Running'
     return 'Pending'
 
-def previews(api,active,selected,baselines):
+def previews(api,active,selected,baselines,internal=False):
     result=[]
     for team,name,attempt,creator,root,children in reversed(active):
         labels={}
@@ -44,6 +44,10 @@ def previews(api,active,selected,baselines):
             if len({r['source_tree_sha256'] for r in reports.values()})>1:
                 reports={}
         ref=baselines.get(next(iter(reports.values()))['source_tree_sha256']) if creator and reports else None
+        if internal and ref:
+            team='internal:'+ref
+            name=ref
+            ref=None
         points=0
         for f,r in reports.items():
             seeds=r['seed_results']

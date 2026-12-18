@@ -70,6 +70,7 @@ def identity(owner,root,teams,override):
     return 'user:'+owner,owner
 
 def snapshot(api,track,options,ov,private,refresh=False,final=False):
+    internal=track=='validation' and not final and options.get('internal') is True
     creator,phase,teams,items=api.discover(track,options)
     pid=phase['id']; work=private/track/str(pid)
     begin=timestamp(phase['start']) if phase.get('start') else None
@@ -148,16 +149,25 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
         elif record['state'] not in ('rejected','missing_description'):
             needs.append(sid)
     selected=[next(s for s in reversed(seq) if s) for seq in by_team.values() if any(seq)]
+    testing_ids=set()
+    if internal:
+        for name in BASELINES.values():
+            if name not in baselines:continue
+            entry=baselines.pop(name)
+            entry.update(team_id='internal:'+name,is_baseline=False)
+            selected.append(entry)
+            testing_ids.add(entry['team_id'])
     save(work/'audit.json',dict(phase_id=pid,records=audit,unresolved=needs,selected=[r['submission_id'] for r in selected]))
     if final:require(not needs,'Unresolved submissions; see audit.json')
     if any(a.get('state')=='unresolved_report' for a in audit):
         raise ValueError('Incomplete score download; previous page preserved; check audit.json')
-    progress=previews(api,active,selected,BASELINES)
+    progress=previews(api,active,selected,BASELINES,internal)
     rows=rank(selected,list(baselines.values()))
     for row in rows:
+        if row['team_id'] in testing_ids:row['internal_baseline']=True
         del row['submission_id'],row['team_id']
     return dict(phase=track,phase_id=pid,updated=datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                provisional=not final,pending_count=len(needs),rows=rows,progress=progress)
+                internal=internal,provisional=not final,pending_count=len(needs),rows=rows,progress=progress)
 
 def main():
     os.umask(0o077)

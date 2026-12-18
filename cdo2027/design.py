@@ -188,15 +188,18 @@ def live(data):
 <b>{num(row['points'])} preview pts</b></summary>
 <div class="scroll"><table><thead><tr><th>Task</th><th>Status</th><th>Mean Fitness</th><th>Run</th><th>Final consensus error D</th><th>Communication / node</th><th>System cost</th><th>Preview pts</th></tr></thead>
 <tbody>{''.join(lines)}</tbody></table></div></details>""")
-    return """<section class="panel live"><div class="tools"><h2>Evaluation progress</h2>
+    field="test" if data.get("internal") else "official"
+    return f"""<section class="panel live"><div class="tools"><h2>Evaluation progress</h2>
 <p>One row per pending attempt. Expand for verified results. Each run must meet D &lt; 0.001 and cost per node ≤ 3,000,000. Highlighted values exceed the allowed range.
-Preview points compare each entry with the current official field, excluding its previous result. They do not affect standings.</p></div>"""+''.join(cards)+'</section>'
+Preview points compare each entry with the current {field} field, excluding its previous result. They do not affect standings.</p></div>"""+''.join(cards)+'</section>'
 
 def render(data,root,tracks):
     rows=data['rows'];track=data['phase'];title=track.title()+' leaderboard'
     prefix=track+'/' if root else ''
     home='./index.html' if root else '../index.html'
-    status='Provisional' if data['provisional'] else 'Final'
+    internal=data.get('internal',False)
+    rule='MASOIE and CCSA-DES compete separately during internal testing. Scores are unofficial.' if internal else 'Reference baselines are excluded.'
+    status='Internal test' if internal else 'Provisional' if data['provisional'] else 'Final'
     stamp=datetime.fromisoformat(data['updated'].replace('Z','+00:00')).astimezone(timezone.utc).strftime('%d %b %Y, %H:%M UTC')
     meta='<meta http-equiv="refresh" content="120">' if data['provisional'] else ''
     url='https://www.codabench.org/competitions/18987/' if track=='validation' else 'https://www.codabench.org/'
@@ -225,13 +228,14 @@ def render(data,root,tracks):
 <div class="meta"><span class="status">{status}</span><span class="flex">{icon('time')} Updated {stamp}</span></div></div></div>
 <div class="shell"><section aria-label="Competition statistics" class="metrics">{metrics}</section>
 <p hidden id="delay" data-time="{escape(data['updated'])}" data-active="{int(data['provisional'])}">Sync delayed · Last successful update was over 30 minutes ago. Results may be incomplete.</p>
+{'<p class="note"><b>Internal test</b> · MASOIE and CCSA-DES earn points after all 28 reports are verified. These standings are unofficial.</p>' if internal else ''}
 {live(data)}<div class="panel"><div class="tools between"><h2>Standings</h2><div class="actions">{search}<a href="{prefix}leaderboard.csv" download>{icon('download')} CSV</a><a href="{prefix}leaderboard.json">{icon('code')} JSON</a></div></div>
 {tabs}{views}</div>
 <footer class="between"><span>CDO 2027 · Competition standings</span><span>{'Scheduled sync every 15 minutes' if data['provisional'] else 'Final results'}</span></footer></div></main>
 <dialog aria-labelledby="how"><div class="between"><h2 id="how">Scoring rules</h2><button aria-label="Close">{icon('close')}</button></div>
 <p><b>Eligibility.</b> Both runs must have total disagreement below 0.001 and average communication cost per node at most 3,000,000.</p>
 <p><b>Function points.</b> Eligible teams rank by mean Fitness, lowest first. With <i>m</i> eligible teams, rank <i>r</i> earns <i>m − r + 1</i> points. Ties share the average rank. Ineligible teams earn zero on that function.</p>
-<p><b>Overall.</b> Higher total points across 28 functions win. Ties are resolved by valid functions, then wins including joint wins. Remaining ties share a rank. Reference baselines are excluded.</p></dialog>
+<p><b>Overall.</b> Higher total points across 28 functions win. Ties are resolved by valid functions, then wins including joint wins. Remaining ties share a rank. {rule}</p></dialog>
 <script>{JS}</script></body></html>'''
 
 def update_pages(dest):

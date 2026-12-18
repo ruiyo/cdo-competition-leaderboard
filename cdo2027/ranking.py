@@ -53,6 +53,15 @@ def validate_batch(reports,phase):
         require(all(r.get(k)==v for k,v in expected.items()),"Function eligibility mismatch")
     require(len(signatures)==1,"Mixed algorithm sources within a root")
 
+METRICS=('disagreement','cost','system_cost')
+
+def final_metrics(report):
+    if report.get('phase')!='validation':return {}
+    runs=[dict(disagreement=s['total_disagreement'],cost=s['communication_cost_per_node'],
+               system_cost=s['communication_cost_total']) if s['run_status']=='complete' else {}
+          for s in report['seed_results']]
+    return dict(runs=runs,**{k:max(r[k] for r in runs) if all(runs) else None for k in METRICS})
+
 def rank(submissions, baselines=()):
     rows=[]
     for s in list(submissions)+list(baselines):
@@ -63,7 +72,7 @@ def rank(submissions, baselines=()):
                      "first_place_functions":0 if not is_baseline else None,
                      "total_points":Fraction(0) if not is_baseline else None, "rank":None,
                      "functions":{f:{"eligible":r["function_eligible"],"fitness":r["valid_fitness"],
-                                     "points":None if is_baseline else 0,"rank":None}
+                                     "points":None if is_baseline else 0,"rank":None,**final_metrics(r)}
                                   for f,r in s["reports"].items()}})
     for f in LABELS:
         candidates=sorted((r["functions"][f]["fitness"],i) for i,r in enumerate(rows)

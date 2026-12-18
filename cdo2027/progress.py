@@ -1,6 +1,6 @@
 """Validation-only previews. No submission identifiers or raw reports leave the runner."""
 import math
-from ranking import LABELS,validate_batch
+from ranking import LABELS,validate_batch,final_metrics
 
 def state(item):
     v=str(item.get('status','')).lower()
@@ -56,11 +56,9 @@ def previews(api,active,selected,baselines):
                         if s['team_id']!=team and s['reports'][f]['function_eligible']]
                 score=1+sum(1 if x>value else .5 if x==value else 0 for x in rivals)
                 points+=score
-            d=details[f]=dict(status='Eligible' if ok else 'Ineligible',points=score)
+            d=details[f]=dict(status='Eligible' if ok else 'Ineligible',points=score,**final_metrics(r))
             if all(s['run_status']=='complete' for s in seeds):
-                d.update(fitness=math.fsum(s['fitness']/2 for s in seeds),
-                         cost=max(s['communication_cost_per_node'] for s in seeds),
-                         disagreement=max(s['total_disagreement'] for s in seeds))
+                d['fitness']=math.fsum(s['fitness']/2 for s in seeds)
         failed=sum(state(c)=='Failed' for c in children)
         review=failed or state(root)=='Failed' or len(reports)<len(ids) or (state(root)=='Verifying' and len(children)!=28)
         result.append(dict(team_name=ref or name,attempt=attempt,reference=bool(ref),finished=len(ids),verified=len(reports),

@@ -57,3 +57,27 @@ class Progress(unittest.TestCase):
         self.assertEqual([p['attempt'] for p in data['progress']],[2,1])
         self.assertEqual(len(data['rows']),1)
         self.assertEqual(render(data,False,['validation']).count('<details>'),2)
+
+    def test_metrics_exports(self):
+        import csv
+        from web import publish
+        self.api.add(3,'admin',1,ref=True,invalid=True)
+        data=self.read()
+        entry=data['rows'][-1]
+        self.assertTrue(entry['is_baseline'])
+        self.assertEqual(entry['functions']['F1']['runs'][1]['cost'],3000000.05)
+        self.assertFalse(entry['functions']['F1']['eligible'])
+        self.assertEqual(entry['functions']['F1']['runs'][0]['disagreement'],0)
+        self.assertEqual(data['progress'][0]['functions']['F1']['runs'][0]['system_cost'],60000000)
+        publish(self.root,data)
+        with (self.root/'validation/leaderboard.csv').open(encoding='utf-8-sig') as stream:
+            row=list(csv.DictReader(stream))[-1]
+            self.assertEqual(row['F1_run2_cost_per_node'],'3000000.05')
+        html=(self.root/'validation/index.html').read_text()
+        self.assertTrue('3,000,000.05' in html and 'Max final D' in html and 'Final metrics by function' in html)
+
+    def test_boundary(self):
+        from design import metric
+        self.assertIn('class="over"',metric(.001,'disagreement'))
+        self.assertNotIn('class="over"',metric(3000000,'cost'))
+        self.assertNotIn('class="over"',metric(.00099999,'disagreement'))

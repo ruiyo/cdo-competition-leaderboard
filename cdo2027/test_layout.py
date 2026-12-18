@@ -15,6 +15,8 @@ if(search){
  buttons[2].click();
  search.value='Delta';search.oninput();
  ok=ok&&!panels[2].hidden&&panels[2].querySelectorAll('tbody tr:not([hidden])').length===1;
+ buttons[3].click();
+ ok=ok&&!panels[3].hidden&&panels[3].querySelectorAll("tbody tr:not([hidden])").length===28;
 }
 if(ok)document.body.setAttribute('data-layout-pass','yes');
 </script>"""

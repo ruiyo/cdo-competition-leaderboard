@@ -3,7 +3,7 @@ import math
 from datetime import datetime, timezone
 from html import escape
 
-from ranking import LABELS
+from ranking import LABELS,METRICS
 
 def icon(name):
     shapes={
@@ -51,15 +51,48 @@ def summary(row):
     return (f'<td class="points">{num(row["total_points"])}</td><td><span class="meter"><i style="width:{valid/28*100:.2f}%"></i></span>{valid}<small> / 28</small></td>'
             f'<td>{num(row["first_place_functions"])}</td>')
 
-def leaderboard(rows,mode):
+def metric(value,key):
+    if value is None:return '—'
+    over=(key=='disagreement' and value>=.001) or (key=='cost' and value>3000000)
+    fmt='.6e' if key=='disagreement' else ',.2f' if key=='cost' else ',d'
+    shown=format(value,fmt)
+    if key=='cost' and value>3000000 and shown=='3,000,000.00':shown=str(value)
+    if key=='disagreement' and value<.001 and float(shown)>=.001:shown=str(value)
+    return f'<span class="{"over" if over else "reading"}" title="{value}">{shown}</span>'
+
+def peaks(row):
+    values=[run for d in row['functions'].values() for run in d.get('runs',[]) if run]
+    return ''.join('<td>'+metric(max((v[k] for v in values),default=None),k)+'</td>'
+                   for k in ('disagreement','cost'))
+
+def run_cells(d):
+    runs=d.get('runs',[{},{}])
+    return ''.join('<td>'+'<br>'.join(metric(run.get(key),key) for run in runs)+'</td>' for key in METRICS)
+
+def diagnostics(rows):
+    lines=[]
+    for row in rows:
+        team=escape(row['team_name'])
+        if row['is_baseline']:team+=' <span class="ref">Reference</span>'
+        for f in LABELS:
+            d=row['functions'][f]
+            status='Eligible' if d['eligible'] else 'Ineligible'
+            lines.append(f'<tr><td>{f}</td><td>{team}</td><td>Run 1<br>Run 2</td>{run_cells(d)}<td>{status}</td></tr>')
+    return ('<div class="scroll measurements" tabindex="0"><table aria-label="Final metrics by function"><thead><tr>'
+            '<th>Task</th><th>Team</th><th>Run</th><th>Final consensus error D</th><th>Communication / node</th>'
+            '<th>System cost</th><th>Eligibility</th></tr></thead><tbody>'+''.join(lines)+'</tbody></table></div>')
+
+def leaderboard(rows,mode,metrics=False):
+    if mode==3:return diagnostics(rows)
     heads=['Rank','Team']+(['Points','Valid functions','Wins'] if mode==0 else LABELS)
+    if metrics and mode==0:heads+=['Max final D','Max cost / node']
     lines=[]
     for row in rows:
         rank=row['rank']
         team=escape(row['team_name'])
         if row['is_baseline']: team+=' <span class="ref">Reference</span>'
         cells=f'<td><span class="place p{rank}">{num(rank)}</span></td><td>{team}</td>'
-        if mode==0:cells+=summary(row)
+        if mode==0:cells+=summary(row)+(peaks(row) if metrics else "")
         else:
             for f in LABELS:
                 rec=row['functions'][f]
@@ -78,6 +111,14 @@ EMPTY='''<svg class="emptyart" viewBox="0 0 156 94" aria-hidden="true">
 </svg>'''
 
 CSS="""
+.panel .tabs{flex-wrap:wrap;row-gap:12px}
+.over{color:#ae3519;background:#ffede7;border-radius:4px;font-weight:650}
+.measurements td,.live td{line-height:1.7;font-variant-numeric:tabular-nums}
+.measurements :is(td,th):first-child{position:sticky;left:0;z-index:1;width:58px;padding:10px}
+.measurements th:first-child{z-index:4}
+.measurements :is(td,th):nth-child(2){left:58px;min-width:92px}
+.measurements td,.measurements th{padding:12px 16px}
+
 .live p,#delay{font-size:13px;color:#50657b;line-height:1.6;margin-top:9px}
 #delay{background:#fff1ce;color:#794607;padding:10px 16px;border-radius:9px}
 .live summary{cursor:pointer;padding:18px 24px;border-top:1px solid #dde6ee;font-size:14px;overflow-wrap:anywhere}
@@ -138,18 +179,17 @@ def live(data):
         if row['reference']:name+=' · Reference'
         lines=[]
         for f,d in row['functions'].items():
-            values=''.join('<td>'+('—' if d.get(k) is None else format(d[k],'.7g'))+'</td>'
-                           for k in ('fitness','cost','disagreement','points'))
-            lines.append(f'<tr><td>{f}</td><td>{escape(d["status"])}</td>{values}</tr>')
+            fitness='—' if d.get('fitness') is None else format(d['fitness'],'.7g')
+            lines.append(f'<tr><td>{f}</td><td>{escape(d["status"])}</td><td>{fitness}</td><td>Run 1<br>Run 2</td>{run_cells(d)}<td>{num(d.get("points"))}</td></tr>')
         cards.append(f"""<details><summary><strong>{name}</strong>
 <span>{row['status']} · {row['finished']}/28 finished</span>
 <progress value="{row['verified']}" max="28"></progress>
 <span>{row['verified']} verified · {row['valid']} eligible · {row['failed']} failed</span>
 <b>{num(row['points'])} preview pts</b></summary>
-<div class="scroll"><table><thead><tr><th>Task</th><th>Status</th><th>Mean Fitness</th><th>Max cost / node</th><th>Max disagreement</th><th>Preview pts</th></tr></thead>
+<div class="scroll"><table><thead><tr><th>Task</th><th>Status</th><th>Mean Fitness</th><th>Run</th><th>Final consensus error D</th><th>Communication / node</th><th>System cost</th><th>Preview pts</th></tr></thead>
 <tbody>{''.join(lines)}</tbody></table></div></details>""")
     return """<section class="panel live"><div class="tools"><h2>Evaluation progress</h2>
-<p>One row per pending attempt. Expand for verified results. Costs and disagreement show the worse of two runs.
+<p>One row per pending attempt. Expand for verified results. Each run must meet D &lt; 0.001 and cost per node ≤ 3,000,000. Highlighted values exceed the allowed range.
 Preview points compare each entry with the current official field, excluding its previous result. They do not affect standings.</p></div>"""+''.join(cards)+'</section>'
 
 def render(data,root,tracks):
@@ -167,10 +207,14 @@ def render(data,root,tracks):
     search=f'<label class="flex">{icon("search")}<input type="search" placeholder="Find team" aria-label="Find team"></label>' if rows else ''
     tabs='';views=''
     if rows:
-        tabs='<div class="tabs">'+''.join(f'<button aria-pressed="{str(i==0).lower()}">{n}</button>' for i,n in enumerate(['Overall','Function points','Fitness']))+'</div>'
-        for i,n in enumerate(['','Points per function · An ineligible result earns 0 points.','Mean Fitness of two qualifying runs · Lower is better. A dash indicates an ineligible result.']):
+        metrics_enabled=track=='validation'
+        more=['Consensus &amp; communication'] if metrics_enabled else []
+        intro='Max final D and cost per node are separate maxima across completed runs, including ineligible results. See Consensus &amp; communication for both runs.' if metrics_enabled else ''
+        hint=['Each function shows both runs. D &lt; 0.001 and cost per node ≤ 3,000,000 are required in each run. System cost counts messages plus transmitted individuals. Highlighted values fail a constraint. A dash means unavailable.'] if metrics_enabled else []
+        tabs='<div class="tabs">'+''.join(f'<button aria-pressed="{str(i==0).lower()}">{n}</button>' for i,n in enumerate(['Overall','Function points','Fitness']+more))+'</div>'
+        for i,n in enumerate([intro,'Points per function · An ineligible result earns 0 points.','Mean Fitness of two qualifying runs · Lower is better. A dash indicates an ineligible result.']+hint):
             note=f'<p class="note">{n}</p>' if n else ''
-            views+='<section data-view'+(' hidden' if i else '')+'>'+note+leaderboard(rows,i)+'<p hidden class="empty nomatch">No matching teams.</p></section>'
+            views+='<section data-view'+(' hidden' if i else '')+'>'+note+leaderboard(rows,i,metrics_enabled)+'<p hidden class="empty nomatch">No matching teams.</p></section>'
     else:
         msg='Entries are being evaluated or reviewed.' if data['pending_count'] else 'Teams will appear here once their results for all 28 functions have been verified.'
         views=f'<section class="empty">{EMPTY}<h3>Awaiting verified results</h3><p>{msg}</p><a href="{url}">View competition {icon("link")}</a></section>'

@@ -1,5 +1,8 @@
 name: CDO 2027 standings
 on:
+  push:
+    branches: [main]
+    paths: ['cdo2027/design.py', 'cdo2027/web.py']
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:

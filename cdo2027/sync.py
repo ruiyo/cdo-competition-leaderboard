@@ -5,6 +5,7 @@ from collections import defaultdict
 from datetime import datetime,timezone
 from client import Client, Diagnostic
 from ranking import LABELS, rank, require, timestamp, validate_reports
+from progress import previews
 from web import publish, serve
 
 HOME=Path(__file__).resolve().parent
@@ -85,7 +86,7 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
     for orig,new in replacements.items():
         require(orig in roots and new in roots and roots[orig]['owner']==roots[new]['owner'],'Invalid retry owner or ID')
     refs=ov.get('references',{})
-    audit=[]; needs=[]; by_team=defaultdict(list); baselines={}
+    active={}; audit=[]; needs=[]; by_team=defaultdict(list); baselines={}
     for sid,original in sorted(roots.items(),key=lambda kv:(timestamp(kv[1]['created_when']),int(kv[0]))):
         if sid in replacements.values() or sid in ov.get('ignore',[]) or original.get('is_specific_task_re_run'):
             audit.append(dict(root=sid,state='ignored_or_retry'));continue
@@ -138,6 +139,11 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
         attempts=by_team[team]
         if track=='test' and len(attempts)>=3:
             record['state']='over_quota';continue
+        if track=='validation' and not final:
+            if record['state']=='complete':
+                active.pop(team,None)
+            elif record['state'] in ('pending','review_failed_or_cancelled'):
+                active[team]=(name,owner==creator,root,children)
         attempts.append(None)
         if record['state']=='complete':
             attempts[-1]=dict(team_id=team,team_name=name,submission_id=sid,reports=reports)
@@ -148,11 +154,12 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
     if final:require(not needs,'Unresolved submissions; see audit.json')
     if any(a.get('state')=='unresolved_report' for a in audit):
         raise ValueError('Incomplete score download; previous page preserved; check audit.json')
+    progress=previews(api,active,selected,BASELINES)
     rows=rank(selected,list(baselines.values()))
     for row in rows:
         del row['submission_id'],row['team_id']
     return dict(phase=track,phase_id=pid,updated=datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                provisional=not final,pending_count=len(needs),rows=rows)
+                provisional=not final,pending_count=len(needs),rows=rows,progress=progress)
 
 def main():
     os.umask(0o077)

@@ -78,6 +78,13 @@ EMPTY='''<svg class="emptyart" viewBox="0 0 156 94" aria-hidden="true">
 </svg>'''
 
 CSS="""
+.live p,#delay{font-size:13px;color:#50657b;line-height:1.6;margin-top:9px}
+#delay{background:#fff1ce;color:#794607;padding:10px 16px;border-radius:9px}
+.live summary{cursor:pointer;padding:18px 24px;border-top:1px solid #dde6ee;font-size:14px;overflow-wrap:anywhere}
+.live summary>*{margin-right:14px;line-height:2}.live summary b{color:#077d71}
+.live progress{accent-color:#078d80;width:96px}.live summary:hover{background:#f3fbfa}
+.live :is(td,th):nth-child(2){left:auto}.live :is(td,th):first-child{position:sticky;left:0;z-index:1}.live th:first-child{z-index:4}
+
 *{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#132940;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
 a,button,input{color:inherit;font:inherit}button,a{cursor:pointer;text-decoration:none}button{border:0;background:none;padding:0}svg{width:18px;height:18px;flex:none}a,button,.flex{display:inline-flex;align-items:center;gap:8px}a:hover,button:hover{color:#087d73}button:focus-visible,a:focus-visible,input:focus-visible,.scroll:focus-visible{outline:3px solid #3cbdb0;outline-offset:2px}
 .shell{max-width:1160px;width:91%;margin:auto}.between{display:flex;align-items:center;justify-content:space-between;gap:16px}header{background:white}header .shell{height:72px}.brand{font-size:21px;font-weight:750;letter-spacing:-.8px;gap:10px}.brand b{color:#09877a;font-weight:650}.logo{width:36px;height:36px;display:grid;place-items:center;background:#0b887e;color:white;border-radius:11px}.logo svg{height:27px;width:27px}nav{display:flex;gap:26px;font-size:14px;font-weight:550;color:#455871}
@@ -92,6 +99,18 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,4vw,54px);font-weight:650;letter-spa
 """
 
 JS="""
+const delay=document.querySelector('#delay');
+if(delay.dataset.active==='1' && Date.now()-Date.parse(delay.dataset.time)>1800000)delay.hidden=false;
+try {
+ const boxes=[...document.querySelectorAll('.live details')];
+ const key='open:'+location.pathname;
+ const saved=JSON.parse(sessionStorage.getItem(key)||'[]');
+ for(const box of boxes){
+   box.open=saved.includes(box.querySelector('strong').textContent);
+   box.ontoggle=()=>sessionStorage.setItem(key,JSON.stringify(boxes.filter(b=>b.open).map(b=>b.querySelector('strong').textContent)));
+ }
+} catch {}
+
 const panels=document.querySelectorAll('section[data-view]'), buttons=document.querySelectorAll('.tabs button'), search=document.querySelector('input');
 function choose(i){
  panels.forEach((p,n)=>p.hidden=i!==n);
@@ -110,6 +129,28 @@ const modal=document.querySelector('dialog');
 document.querySelector('#rules').onclick=()=>modal.showModal();
 modal.querySelector('button').onclick=()=>modal.close();
 """
+
+def live(data):
+    if not data.get('progress'):return ''
+    cards=[]
+    for row in data['progress']:
+        name=escape(str(row['team_name']))
+        if row['reference']:name+=' · Reference'
+        lines=[]
+        for f,d in row['functions'].items():
+            values=''.join('<td>'+('—' if d.get(k) is None else format(d[k],'.7g'))+'</td>'
+                           for k in ('fitness','cost','disagreement','points'))
+            lines.append(f'<tr><td>{f}</td><td>{escape(d["status"])}</td>{values}</tr>')
+        cards.append(f"""<details><summary><strong>{name}</strong>
+<span>{row['status']} · {row['finished']}/28 finished</span>
+<progress value="{row['verified']}" max="28"></progress>
+<span>{row['verified']} verified · {row['valid']} eligible · {row['failed']} failed</span>
+<b>{num(row['points'])} preview pts</b></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>Status</th><th>Mean Fitness</th><th>Max cost / node</th><th>Max disagreement</th><th>Preview pts</th></tr></thead>
+<tbody>{''.join(lines)}</tbody></table></div></details>""")
+    return """<section class="panel live"><div class="tools"><h2>Evaluation progress</h2>
+<p>Latest attempt per team. Expand for verified results. Costs and disagreement show the worse of two runs.
+Preview points compare each entry with the current official field, excluding its previous result. They do not affect standings.</p></div>"""+''.join(cards)+'</section>'
 
 def render(data,root,tracks):
     rows=data['rows'];track=data['phase'];title=track.title()+' leaderboard'
@@ -139,7 +180,8 @@ def render(data,root,tracks):
 <main><div class="hero">{surface()}<div class="shell copy"><div class="kicker">CDO Competition 2027</div><h1>{title}</h1>
 <div class="meta"><span class="status">{status}</span><span class="flex">{icon('time')} Updated {stamp}</span></div></div></div>
 <div class="shell"><section aria-label="Competition statistics" class="metrics">{metrics}</section>
-<div class="panel"><div class="tools between"><h2>Standings</h2><div class="actions">{search}<a href="{prefix}leaderboard.csv" download>{icon('download')} CSV</a><a href="{prefix}leaderboard.json">{icon('code')} JSON</a></div></div>
+<p hidden id="delay" data-time="{escape(data['updated'])}" data-active="{int(data['provisional'])}">Sync delayed · Last successful update was over 30 minutes ago. Results may be incomplete.</p>
+{live(data)}<div class="panel"><div class="tools between"><h2>Standings</h2><div class="actions">{search}<a href="{prefix}leaderboard.csv" download>{icon('download')} CSV</a><a href="{prefix}leaderboard.json">{icon('code')} JSON</a></div></div>
 {tabs}{views}</div>
 <footer class="between"><span>CDO 2027 · Competition standings</span><span>{'Scheduled sync every 15 minutes' if data['provisional'] else 'Final results'}</span></footer></div></main>
 <dialog aria-labelledby="how"><div class="between"><h2 id="how">Scoring rules</h2><button aria-label="Close">{icon('close')}</button></div>

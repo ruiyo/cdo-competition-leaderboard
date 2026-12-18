@@ -12,6 +12,9 @@ def build(api,tracks,overrides,out):
         tmp=Path(tmp)
         for name,options in tracks.items():
             data=snapshot(api,name,options,overrides.get(name,{}),tmp/'private')
+            if data['progress']:
+                print('Progress entries:',len(data['progress']),'finished:',sum(p['finished'] for p in data['progress']),
+                      'verified:',sum(p['verified'] for p in data['progress']),'failed:',sum(p['failed'] for p in data['progress']))
             publish(tmp/'site',data)
             print(name,'published rows prepared:',len(data['rows']),'pending or review:',data['pending_count'])
         allowed={'index.html'}|{name+'/'+file for name in tracks for file in ('index.html','leaderboard.json','leaderboard.csv')}

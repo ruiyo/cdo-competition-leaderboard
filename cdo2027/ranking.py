@@ -19,6 +19,10 @@ def timestamp(s):
 
 def validate_reports(reports, phase):
     require(set(reports)==set(LABELS),"Exactly 28 distinct task reports required")
+    validate_batch(reports,phase)
+
+def validate_batch(reports,phase):
+    require(bool(reports) and set(reports)<=set(LABELS),"Unknown task")
     signatures=set()
     for label,r in reports.items():
         require(r["schema"]=="cdo.multitask-scoring.v3" and r["status"]=="pass" and
@@ -84,4 +88,3 @@ def rank(submissions, baselines=()):
         r["rank"]=place
     for r in competitors: r["total_points"]=float(r["total_points"])
     return competitors+[r for r in rows if r["is_baseline"]]
-

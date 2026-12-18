@@ -1,0 +1,45 @@
+name: Check standings freshness
+on:
+  schedule:
+    - cron: '12,27,42,57 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/standings-watchdog.yml"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      stale: ${{ steps.age.outputs.stale }}
+    steps:
+      - id: age
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, os, urllib.request
+          stale = True
+          try:
+              url = 'https://ruiyo.github.io/cdo-competition-leaderboard/validation/leaderboard.json'
+              with urllib.request.urlopen(url,timeout=20) as response:
+                  updated = dt.datetime.fromisoformat(json.load(response)['updated'])
+              age = (dt.datetime.now(dt.timezone.utc)-updated).total_seconds()
+              print('Snapshot age in seconds:', int(age))
+              stale = not 0 <= age < 900
+          except Exception:
+              print('Could not verify freshness, requesting sync')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              print('stale='+str(stale).lower(),file=out)
+          PY
+  recover:
+    needs: check
+    if: needs.check.outputs.stale == 'true' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/cdo-2027-pages.yml
+    secrets:
+      CODABENCH_API_TOKEN: ${{ secrets.CODABENCH_API_TOKEN }}
+      CDO_OVERRIDES: ${{ secrets.CDO_OVERRIDES }}

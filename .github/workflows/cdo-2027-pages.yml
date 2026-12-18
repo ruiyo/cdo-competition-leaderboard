@@ -2,10 +2,16 @@ name: CDO 2027 standings
 on:
   push:
     branches: [main]
-    paths: ['cdo2027/design.py', 'cdo2027/web.py']
+    paths: ['cdo2027/**', '.github/workflows/cdo-2027-pages.yml']
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '4,19,34,49 * * * *'
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      CODABENCH_API_TOKEN:
+        required: true
+      CDO_OVERRIDES:
+        required: false
 permissions:
   contents: read
 concurrency:

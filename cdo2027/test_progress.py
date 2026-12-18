@@ -49,3 +49,11 @@ class Progress(unittest.TestCase):
     def test_mismatch(self):
         self.api.values[202]['source_tree_sha256']='c'*64
         self.assertEqual(self.read()['progress'][0]['verified'],0)
+
+    def test_same_owner(self):
+        self.api.add(3,'<A>',2)['status']='Running'
+        self.api.rows[-2]['status']='Pending'
+        data=self.read()
+        self.assertEqual([p['attempt'] for p in data['progress']],[2,1])
+        self.assertEqual(len(data['rows']),1)
+        self.assertEqual(render(data,False,['validation']).count('<details>'),2)

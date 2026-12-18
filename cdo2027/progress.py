@@ -11,7 +11,7 @@ def state(item):
 
 def previews(api,active,selected,baselines):
     result=[]
-    for team,(name,creator,root,children) in active.items():
+    for team,name,attempt,creator,root,children in reversed(active):
         labels={}
         for child in children:
             task=child.get('task')
@@ -63,7 +63,7 @@ def previews(api,active,selected,baselines):
                          disagreement=max(s['total_disagreement'] for s in seeds))
         failed=sum(state(c)=='Failed' for c in children)
         review=failed or state(root)=='Failed' or len(reports)<len(ids) or (state(root)=='Verifying' and len(children)!=28)
-        result.append(dict(team_name=ref or name,reference=bool(ref),finished=len(ids),verified=len(reports),
+        result.append(dict(team_name=ref or name,attempt=attempt,reference=bool(ref),finished=len(ids),verified=len(reports),
                            failed=failed,valid=sum(r['function_eligible'] for r in reports.values()),
                            points=None if ref or not reports else points,status='Review' if review else 'Running',
                            functions=details))

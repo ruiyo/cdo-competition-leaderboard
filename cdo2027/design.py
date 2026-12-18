@@ -134,7 +134,7 @@ def live(data):
     if not data.get('progress'):return ''
     cards=[]
     for row in data['progress']:
-        name=escape(str(row['team_name']))
+        name=escape(str(row['team_name']))+f" · #{row['attempt']}"
         if row['reference']:name+=' · Reference'
         lines=[]
         for f,d in row['functions'].items():
@@ -149,7 +149,7 @@ def live(data):
 <div class="scroll"><table><thead><tr><th>Task</th><th>Status</th><th>Mean Fitness</th><th>Max cost / node</th><th>Max disagreement</th><th>Preview pts</th></tr></thead>
 <tbody>{''.join(lines)}</tbody></table></div></details>""")
     return """<section class="panel live"><div class="tools"><h2>Evaluation progress</h2>
-<p>Latest attempt per team. Expand for verified results. Costs and disagreement show the worse of two runs.
+<p>One row per pending attempt. Expand for verified results. Costs and disagreement show the worse of two runs.
 Preview points compare each entry with the current official field, excluding its previous result. They do not affect standings.</p></div>"""+''.join(cards)+'</section>'
 
 def render(data,root,tracks):

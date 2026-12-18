@@ -86,7 +86,7 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
     for orig,new in replacements.items():
         require(orig in roots and new in roots and roots[orig]['owner']==roots[new]['owner'],'Invalid retry owner or ID')
     refs=ov.get('references',{})
-    active={}; audit=[]; needs=[]; by_team=defaultdict(list); baselines={}
+    active=[]; audit=[]; needs=[]; by_team=defaultdict(list); baselines={}
     for sid,original in sorted(roots.items(),key=lambda kv:(timestamp(kv[1]['created_when']),int(kv[0]))):
         if sid in replacements.values() or sid in ov.get('ignore',[]) or original.get('is_specific_task_re_run'):
             audit.append(dict(root=sid,state='ignored_or_retry'));continue
@@ -140,10 +140,8 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
         if track=='test' and len(attempts)>=3:
             record['state']='over_quota';continue
         if track=='validation' and not final:
-            if record['state']=='complete':
-                active.pop(team,None)
-            elif record['state'] in ('pending','review_failed_or_cancelled'):
-                active[team]=(name,owner==creator,root,children)
+            if record['state'] in ('pending','review_failed_or_cancelled'):
+                active.append((team,name,len(attempts)+1,owner==creator,root,children))
         attempts.append(None)
         if record['state']=='complete':
             attempts[-1]=dict(team_id=team,team_name=name,submission_id=sid,reports=reports)

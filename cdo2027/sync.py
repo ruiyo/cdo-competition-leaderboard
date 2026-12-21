@@ -165,6 +165,17 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
     rows=rank(selected,list(baselines.values()))
     for row in rows:
         if row['team_id'] in testing_ids:row['internal_baseline']=True
+        sid=row['submission_id']
+        if row.get('internal_baseline') or row['is_baseline']:
+            row['algorithm_name']=row['team_name']
+        else:
+            answers=roots[sid].get('fact_sheet_answers') or {}
+            if isinstance(answers,str):
+                try:answers=json.loads(answers)
+                except ValueError:answers={}
+            public=answers.get('public_algorithm_name') if isinstance(answers,dict) else None
+            label=ov.get('algorithms',{}).get(sid,public)
+            row['algorithm_name']=label.strip()[:80] if isinstance(label,str) and label.strip() else None
         del row['submission_id'],row['team_id']
     return dict(phase=track,phase_id=pid,updated=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                 internal=internal,provisional=not final,pending_count=len(needs),rows=rows,progress=progress)

@@ -69,29 +69,40 @@ def run_cells(d):
     runs=d.get('runs',[{},{}])
     return ''.join('<td>'+'<br>'.join(metric(run.get(key),key) for run in runs)+'</td>' for key in METRICS)
 
-def diagnostics(rows):
-    lines=[]
-    for row in rows:
-        team=escape(row['team_name'])
-        if row['is_baseline']:team+=' <span class="ref">Reference</span>'
-        for f in LABELS:
-            d=row['functions'][f]
-            status='Eligible' if d['eligible'] else 'Ineligible'
-            lines.append(f'<tr><td>{f}</td><td>{team}</td><td>Run 1<br>Run 2</td>{run_cells(d)}<td>{status}</td></tr>')
-    return ('<div class="scroll measurements" tabindex="0"><table aria-label="Final metrics by function"><thead><tr>'
-            '<th>Task</th><th>Team</th><th>Run</th><th>Final consensus error D</th><th>Communication / node</th>'
-            '<th>System cost</th><th>Eligibility</th></tr></thead><tbody>'+''.join(lines)+'</tbody></table></div>')
+def identity_cells(row):
+    baseline=row.get('internal_baseline') or row.get('is_baseline')
+    team='Organizers' if baseline else row['team_name']
+    algorithm=row.get('algorithm_name') or (row['team_name'] if baseline else '—')
+    tag=' <span class="ref">Reference Baseline</span>' if row.get('is_baseline') else ''
+    return f'<td>{escape(team)}</td><td class="algorithm">{escape(algorithm)}{tag}</td>'
 
 def leaderboard(rows,mode,metrics=False):
-    if mode==3:return diagnostics(rows)
-    heads=['Rank','Team']+(['Points','Valid functions','Wins'] if mode==0 else LABELS)
-    if metrics and mode==0:heads+=['Max final D','Max cost / node']
+    titles=['Overall Ranking','Per-Function Scores','Fitness','System Disagreement','Communication Cost']
+    heads=['Rank','Team','Algorithm']
+    if mode==0:
+        heads+=['Total Score','Eligible Functions','First-Place Finishes']
+        if metrics:heads+=['Max. System Disagreement','Max. Average Cost / Node']
+    elif mode==3:heads=['Function','Team','Algorithm','Run 1 · D','Run 2 · D','Consensus']
+    elif mode==4:heads=['Function','Team','Algorithm','Run','Average Cost / Node','Total Communication Cost','Cost Limit']
+    else:heads+=LABELS
     lines=[]
     for row in rows:
+        who=identity_cells(row)
         rank=row['rank']
-        team=escape(row['team_name'])
-        if row['is_baseline']: team+=' <span class="ref">Reference</span>'
-        cells=f'<td><span class="place p{rank}">{num(rank)}</span></td><td>{team}</td>'
+        if mode>=3:
+            for f in LABELS:
+                runs=row['functions'][f].get('runs',[{},{}])
+                key='disagreement' if mode==3 else 'cost'
+                values=[r.get(key) for r in runs]
+                success=lambda v: v<.001 if mode==3 else v<=3000000
+                status='Exceeded' if any(v is not None and not success(v) for v in values) else ('—' if None in values else 'Met')
+                if mode==3:
+                    cells=''.join('<td>'+metric(v,key)+'</td>' for v in values)
+                else:
+                    cells='<td>Run 1<br>Run 2</td>'+''.join('<td>'+'<br>'.join(metric(r.get(k),k) for r in runs)+'</td>' for k in ('cost','system_cost'))
+                lines.append(f'<tr><td>{f}</td>{who}{cells}<td>{status}</td></tr>')
+            continue
+        cells=f'<td><span class="place p{rank}">{num(rank)}</span></td>'+who
         if mode==0:cells+=summary(row)+(peaks(row) if metrics else "")
         else:
             for f in LABELS:
@@ -100,7 +111,12 @@ def leaderboard(rows,mode,metrics=False):
                 shown=num(v) if mode==1 or v is None else format(v,'.6g')
                 cells+=f'<td title="{f} · {num(v)}">{shown}</td>'
         lines.append('<tr>'+cells+'</tr>')
-    return ('<div class="scroll" tabindex="0"><table aria-label="'+['Overall standings','Points by function','Mean fitness by function'][mode]+'"><thead><tr>'+''.join('<th scope="col">'+h+'</th>' for h in heads)+'</tr></thead><tbody>'+''.join(lines)+'</tbody></table></div>')
+    css='scroll measurements' if mode>=3 else 'scroll'
+    return (f'<div class="{css}" tabindex="0"><table aria-label="{titles[mode]}"><thead><tr>'+''.join('<th scope="col">'+h+'</th>' for h in heads)+'</tr></thead><tbody>'+''.join(lines)+'</tbody></table></div>')
+
+def status_text(value):
+    return {'Running':'Under Evaluation','Pending':'Pending Evaluation','Failed':'Evaluation Failed',
+            'Review':'Under Review','Verifying':'Verifying Results'}.get(value,value)
 
 EMPTY='''<svg class="emptyart" viewBox="0 0 156 94" aria-hidden="true">
 <ellipse cx="78" cy="81" rx="70" ry="8" fill="#eff5f7"/>
@@ -111,6 +127,12 @@ EMPTY='''<svg class="emptyart" viewBox="0 0 156 94" aria-hidden="true">
 </svg>'''
 
 CSS="""
+.algorithm{white-space:normal;max-width:210px;overflow-wrap:anywhere;min-width:110px}
+.panel table :is(th,td){padding:14px 16px}
+.panel th{white-space:normal;min-width:76px}
+.panel .measurements th:first-child{min-width:58px;padding:10px}
+.hero .event{font-size:clamp(14px,1.6vw,20px);font-weight:500;color:#cce8ed;margin-top:12px;max-width:670px}
+@media(max-width:620px){header .brand{font-size:15px!important}header .shell{flex-wrap:wrap;padding-block:12px;gap:10px}.hero .meta{flex-wrap:wrap}.panel table :is(td,th){padding:12px}.hero .event{max-width:92%}}
 .panel .tabs{flex-wrap:wrap;row-gap:12px}
 .over{color:#ae3519;background:#ffede7;border-radius:4px;font-weight:650}
 .measurements td,.live td{line-height:1.7;font-variant-numeric:tabular-nums}
@@ -161,7 +183,7 @@ buttons.forEach((b,i)=>b.onclick=()=>choose(i));
 if(search)search.oninput=()=>panels.forEach(p=>{
  let n=0;
  p.querySelectorAll('tbody tr').forEach(r=>{
- r.hidden=!r.cells[1].textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+ r.hidden=!(r.cells[1].textContent+' '+r.cells[2].textContent).toLowerCase().includes(search.value.trim().toLowerCase());
  if(!r.hidden)n++;
  });
  p.querySelector('.nomatch').hidden=n>0;
@@ -176,66 +198,67 @@ def live(data):
     cards=[]
     for row in data['progress']:
         name=escape(str(row['team_name']))+f" · #{row['attempt']}"
-        if row['reference']:name+=' · Reference'
+        if row['reference']:name+=' · Reference Baseline'
         lines=[]
         for f,d in row['functions'].items():
             fitness='—' if d.get('fitness') is None else format(d['fitness'],'.7g')
-            lines.append(f'<tr><td>{f}</td><td>{escape(d["status"])}</td><td>{fitness}</td><td>Run 1<br>Run 2</td>{run_cells(d)}<td>{num(d.get("points"))}</td></tr>')
+            lines.append(f'<tr><td>{f}</td><td>{escape(status_text(d["status"]))}</td><td>{fitness}</td><td>Run 1<br>Run 2</td>{run_cells(d)}<td>{num(d.get("points"))}</td></tr>')
         cards.append(f"""<details><summary><strong>{name}</strong>
-<span>{row['status']} · {row['finished']}/28 finished</span>
+<span>{status_text(row['status'])} · {row['finished']}/28 finished</span>
 <progress value="{row['verified']}" max="28"></progress>
 <span>{row['verified']} verified · {row['valid']} eligible · {row['failed']} failed</span>
-<b>{num(row['points'])} preview pts</b></summary>
-<div class="scroll"><table><thead><tr><th>Task</th><th>Status</th><th>Mean Fitness</th><th>Run</th><th>Final consensus error D</th><th>Communication / node</th><th>System cost</th><th>Preview pts</th></tr></thead>
+<b>Provisional Score · {num(row['points'])}</b></summary>
+<div class="scroll"><table><thead><tr><th>Function</th><th>Status</th><th>Mean Fitness</th><th>Run</th><th>System Disagreement (D)</th><th>Average Cost / Node</th><th>Total Communication Cost</th><th>Provisional Score</th></tr></thead>
 <tbody>{''.join(lines)}</tbody></table></div></details>""")
     field="test" if data.get("internal") else "official"
-    return f"""<section class="panel live"><div class="tools"><h2>Evaluation progress</h2>
+    return f"""<section class="panel live"><div class="tools"><h2>Submission Progress</h2>
 <p>One row per pending attempt. Expand for verified results. Each run must meet D &lt; 0.001 and cost per node ≤ 3,000,000. Highlighted values exceed the allowed range.
-Preview points compare each entry with the current {field} field, excluding its previous result. They do not affect standings.</p></div>"""+''.join(cards)+'</section>'
+Provisional scores compare each entry with the current {field} rankings, excluding its previous result. They do not affect standings.</p></div>"""+''.join(cards)+'</section>'
 
 def render(data,root,tracks):
-    rows=data['rows'];track=data['phase'];title=track.title()+' leaderboard'
+    rows=data['rows'];track=data['phase'];title=track.title()+' Leaderboard'
     prefix=track+'/' if root else ''
     home='./index.html' if root else '../index.html'
     internal=data.get('internal',False)
     rule='MASOIE and CCSA-DES compete separately during internal testing. Scores are unofficial.' if internal else 'Reference baselines are excluded.'
-    status='Internal test' if internal else 'Provisional' if data['provisional'] else 'Final'
+    status='Internal Testing' if internal else 'Provisional Results' if data['provisional'] else 'Final Results'
     stamp=datetime.fromisoformat(data['updated'].replace('Z','+00:00')).astimezone(timezone.utc).strftime('%d %b %Y, %H:%M UTC')
     meta='<meta http-equiv="refresh" content="120">' if data['provisional'] else ''
     url='https://www.codabench.org/competitions/18987/' if track=='validation' else 'https://www.codabench.org/'
     base='./' if root else '../'
     nav=''.join(f'<a href="{base}{t}/index.html">{t.title()}</a>' for t in tracks if t!=track)
     metrics=''.join(f'<div class="metric"><span>{icon(key)}</span><div><strong>{v}</strong><p>{label}</p></div></div>' for key,v,label in [
-        ('teams',sum(not r['is_baseline'] for r in rows),'Ranked teams'),('functions',28,'Functions'),('pending',data['pending_count'],'Pending entries')])
-    search=f'<label class="flex">{icon("search")}<input type="search" placeholder="Find team" aria-label="Find team"></label>' if rows else ''
+        ('teams',sum(not r['is_baseline'] for r in rows),'Ranked Teams'),('functions',28,'Functions'),('pending',data['pending_count'],'Pending Submissions')])
+    search=f'<label class="flex">{icon("search")}<input type="search" placeholder="Search Teams or Algorithms" aria-label="Search Teams or Algorithms"></label>' if rows else ''
     tabs='';views=''
     if rows:
         metrics_enabled=track=='validation'
-        more=['Consensus &amp; communication'] if metrics_enabled else []
-        intro='Max final D and cost per node are separate maxima across completed runs, including ineligible results. See Consensus &amp; communication for both runs.' if metrics_enabled else ''
-        hint=['Each function shows both runs. D &lt; 0.001 and cost per node ≤ 3,000,000 are required in each run. System cost counts messages plus transmitted individuals. Highlighted values fail a constraint. A dash means unavailable.'] if metrics_enabled else []
-        tabs='<div class="tabs">'+''.join(f'<button aria-pressed="{str(i==0).lower()}">{n}</button>' for i,n in enumerate(['Overall','Function points','Fitness']+more))+'</div>'
-        for i,n in enumerate([intro,'Points per function · An ineligible result earns 0 points.','Mean Fitness of two qualifying runs · Lower is better. A dash indicates an ineligible result.']+hint):
+        more=['System Disagreement','Communication Cost'] if metrics_enabled else []
+        intro='Maxima use all completed runs, including ineligible results. Each metric is evaluated separately.' if metrics_enabled else ''
+        hint=['Both runs must have system disagreement D &lt; 0.001. Each value is the sum of final distances to the mean solution.',
+              'Total communication cost C counts message events and transmitted individuals. Both runs require C/N ≤ 3,000,000. A dash indicates unavailable data.'] if metrics_enabled else []
+        tabs='<div class="tabs">'+''.join(f'<button aria-pressed="{str(i==0).lower()}">{n}</button>' for i,n in enumerate(['Overall Ranking','Per-Function Scores','Fitness']+more))+'</div>'
+        for i,n in enumerate([intro,'Scores depend on mean fitness among eligible entries. Ineligible functions earn 0. Reference baselines display a dash.','Mean fitness over two eligible runs. Lower is better. A dash indicates an ineligible function.']+hint):
             note=f'<p class="note">{n}</p>' if n else ''
             views+='<section data-view'+(' hidden' if i else '')+'>'+note+leaderboard(rows,i,metrics_enabled)+'<p hidden class="empty nomatch">No matching teams.</p></section>'
     else:
         msg='Entries are being evaluated or reviewed.' if data['pending_count'] else 'Teams will appear here once their results for all 28 functions have been verified.'
         views=f'<section class="empty">{EMPTY}<h3>Awaiting verified results</h3><p>{msg}</p><a href="{url}">View competition {icon("link")}</a></section>'
-    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{meta}<title>{title} · CDO 2027</title><style>{CSS}@media(max-width:620px){{nav{{flex-wrap:wrap;justify-content:flex-end;gap:5px 12px}}.brand{{white-space:nowrap}}header .shell{{min-height:64px;height:auto;padding:10px 0}}.metric p{{font-size:11px}}.tabs{{gap:13px}}.actions{{max-width:100%}}.actions input{{width:80px}}.actions label{{min-width:0}}}}</style></head>
-<body><header><div class="shell between"><a class="brand" href="{home}"><span class="logo">{icon("nodes")}</span><span>CDO <b>2027</b></span></a>
-<nav>{nav}<button id="rules">{icon('rules')} Scoring rules</button><a href="{url}">Codabench {icon("link")}</a></nav></div></header>
-<main><div class="hero">{surface()}<div class="shell copy"><div class="kicker">CDO Competition 2027</div><h1>{title}</h1>
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{meta}<title>{title} · IEEE CEC 2027 CDO Competition</title><style>{CSS}@media(max-width:620px){{nav{{flex-wrap:wrap;justify-content:flex-end;gap:5px 12px}}.brand{{white-space:nowrap}}header .shell{{min-height:64px;height:auto;padding:10px 0}}.metric p{{font-size:11px}}.tabs{{gap:13px}}.actions{{max-width:100%}}.actions input{{width:80px}}.actions label{{min-width:0}}}}</style></head>
+<body><header><div class="shell between"><a class="brand" href="{home}"><span class="logo">{icon("nodes")}</span><span>IEEE CEC 2027 <b>CDO</b></span></a>
+<nav>{nav}<button id="rules">{icon('rules')} Evaluation Protocol</button><a href="{url}">Codabench {icon("link")}</a></nav></div></header>
+<main><div class="hero">{surface()}<div class="shell copy"><div class="kicker">IEEE CEC 2027 · {track.title()} Phase</div><p class="event">Black-box Consensus-based Distributed Optimization</p><h1>{title}</h1>
 <div class="meta"><span class="status">{status}</span><span class="flex">{icon('time')} Updated {stamp}</span></div></div></div>
 <div class="shell"><section aria-label="Competition statistics" class="metrics">{metrics}</section>
 <p hidden id="delay" data-time="{escape(data['updated'])}" data-active="{int(data['provisional'])}">Sync delayed · Last successful update was over 30 minutes ago. Results may be incomplete.</p>
-{'<p class="note"><b>Internal test</b> · MASOIE and CCSA-DES earn points after all 28 reports are verified. These standings are unofficial.</p>' if internal else ''}
-{live(data)}<div class="panel"><div class="tools between"><h2>Standings</h2><div class="actions">{search}<a href="{prefix}leaderboard.csv" download>{icon('download')} CSV</a><a href="{prefix}leaderboard.json">{icon('code')} JSON</a></div></div>
+{'<p class="note"><b>Internal Testing</b> · MASOIE and CCSA-DES earn points after all 28 reports are verified. These standings are unofficial.</p>' if internal else ''}
+{live(data)}<div class="panel"><div class="tools between"><h2>Competition Rankings</h2><div class="actions">{search}<a href="{prefix}leaderboard.csv" download>{icon('download')} Export CSV</a><a href="{prefix}leaderboard.json">{icon('code')} Export JSON</a></div></div>
 {tabs}{views}</div>
-<footer class="between"><span>CDO 2027 · Competition standings</span><span>{'Scheduled sync every 15 minutes' if data['provisional'] else 'Final results'}</span></footer></div></main>
-<dialog aria-labelledby="how"><div class="between"><h2 id="how">Scoring rules</h2><button aria-label="Close">{icon('close')}</button></div>
-<p><b>Eligibility.</b> Both runs must have total disagreement below 0.001 and average communication cost per node at most 3,000,000.</p>
-<p><b>Function points.</b> Eligible teams rank by mean Fitness, lowest first. With <i>m</i> eligible teams, rank <i>r</i> earns <i>m − r + 1</i> points. Ties share the average rank. Ineligible teams earn zero on that function.</p>
-<p><b>Overall.</b> Higher total points across 28 functions win. Ties are resolved by valid functions, then wins including joint wins. Remaining ties share a rank. {rule}</p></dialog>
+<footer class="between"><span>IEEE CEC 2027 CDO Competition</span><span>{'Scheduled sync every 15 minutes' if data['provisional'] else 'Final results'}</span></footer></div></main>
+<dialog aria-labelledby="how"><div class="between"><h2 id="how">Evaluation Protocol</h2><button aria-label="Close">{icon('close')}</button></div>
+<p>Each function has two independent runs within 12 hours. Each node has 3,000,000 function evaluations, plus up to 3,000 to finish the last iteration.</p><p><b>Eligibility.</b> Both runs must have total disagreement below 0.001 and average communication cost per node at most 3,000,000.</p>
+<p><b>Per-Function Scores.</b> Eligible teams rank by mean Fitness, lowest first. With <i>m</i> eligible teams, rank <i>r</i> earns <i>m − r + 1</i> points. Ties share the average rank. Ineligible teams earn zero on that function.</p>
+<p><b>Overall.</b> Higher total points across 28 functions win. Ties are resolved by eligible functions, then first-place finishes including joint wins. Remaining ties share a rank. {rule}</p></dialog>
 <script>{JS}</script></body></html>'''
 
 def update_pages(dest):

@@ -18,11 +18,13 @@ def publish(dest,data):
     header=['Rank','Team','Points','Valid / 28','Wins']+LABELS
     extra=[(f,i,k) for f in LABELS for i in range(2) for k in METRICS] if track=='validation' else []
     header += [f"{f}_run{i+1}_{'cost_per_node' if k=='cost' else k}" for f,i,k in extra]
+    header.append('Algorithm')
     points=[]
     for r in rows:
         name=r['team_name']+(' (reference)' if r['is_baseline'] else '')
         points.append([r['rank'],name,r['total_points'],r['valid_functions'],r['first_place_functions']]+[r['functions'][f]['points'] for f in LABELS])
         points[-1].extend(r['functions'][f].get('runs',[{},{}])[i].get(k) for f,i,k in extra)
+        points[-1].append(r.get('algorithm_name') or '')
     stream=io.StringIO();writer=csv.writer(stream);writer.writerow(header)
     for row in points:
         writer.writerow(["'"+v if isinstance(v,str) and v.lstrip().startswith(('=','+','-','@')) else v for v in row])

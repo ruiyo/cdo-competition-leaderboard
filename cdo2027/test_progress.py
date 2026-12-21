@@ -74,10 +74,21 @@ class Progress(unittest.TestCase):
             row=list(csv.DictReader(stream))[-1]
             self.assertEqual(row['F1_run2_cost_per_node'],'3000000.05')
         html=(self.root/'validation/index.html').read_text()
-        self.assertTrue('3,000,000.05' in html and 'Max final D' in html and 'Final metrics by function' in html)
+        self.assertTrue('3,000,000.05' in html and 'Max. System Disagreement' in html and 'System Disagreement' in html)
 
     def test_boundary(self):
         from design import metric
         self.assertIn('class="over"',metric(.001,'disagreement'))
         self.assertNotIn('class="over"',metric(3000000,'cost'))
         self.assertNotIn('class="over"',metric(.00099999,'disagreement'))
+
+    def test_public_algorithm_only(self):
+        a=self.api.rows[0]['fact_sheet_answers']
+        a['algorithm_description']='private notes'
+        self.assertIsNone(self.read()['rows'][0]['algorithm_name'])
+        a['public_algorithm_name']='<Published>'
+        data=self.read()
+        html=render(data,False,['validation'])
+        self.assertTrue('&lt;Published&gt;' in html and 'private notes' not in html)
+        self.assertTrue(all(x in html for x in ['Validation Leaderboard','Overall Ranking','Per-Function Scores','System Disagreement','Communication Cost','Submission Progress']))
+        self.assertEqual(html.count('<section data-view'),5)

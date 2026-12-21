@@ -1,4 +1,4 @@
-name: Check standings freshness
+name: IEEE CEC 2027 CDO Competition - Sync Check
 on:
   schedule:
     - cron: '12,27,42,57 * * * *'

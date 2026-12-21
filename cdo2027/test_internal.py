@@ -25,7 +25,7 @@ class Internal(unittest.TestCase):
         data=self.read()
         self.assertEqual([(r['team_name'],r['total_points']) for r in data['rows']],[('CCSA-DES',55),('MASOIE',27)])
         self.assertEqual(data['rows'][1]['functions']['F1']['points'],0)
-        self.assertTrue('Internal test' in render(data,False,['validation']))
+        self.assertTrue('Internal Testing' in render(data,False,['validation']))
         for data in [self.read(False),self.read(final=True)]:
             self.assertFalse(data['internal'])
             self.assertTrue(all(r['rank'] is None and r['is_baseline'] for r in data['rows']))

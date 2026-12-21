@@ -1,4 +1,4 @@
-name: CDO 2027 standings
+name: IEEE CEC 2027 CDO Competition - Leaderboard
 on:
   push:
     branches: [main]

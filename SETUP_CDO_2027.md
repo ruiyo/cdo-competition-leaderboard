@@ -18,3 +18,15 @@
 新提交可选填 Public Algorithm Name。过往提交可在 CDO_OVERRIDES 的 validation 或 test 对象中增加 algorithms 映射，例如 {"algorithms":{"12345":"My Algorithm"}}。键为父提交编号字符串，值仅填写获准公开的名称。保留已有字段。系统不会从私有说明中摘取名称。
 
 Validation 的公开数据包括团队、公开算法名、已验证的逐次系统分歧度和通信成本、逐函数平均适应值、积分和进度。Test 不开放逐次约束数据或在途详情。对外展示前确认授权和赛程。
+
+## v2.3 选稿及复核
+
+每个阶段采用 Codabench phase 实际时间，左闭右开。同一秒按数值 ID 排序。用本地 sync.py once --track validation --refresh 或对应 test 命令生成私有 audit.json，其 phase_window 可复制到离线 manifest 或 roster。计划时间以 UTC 计，Validation 为 2027-01-15，Test 为 2027-05-01，均于 2027-06-01 零时截止。若平台与计划不符，开赛前在平台统一时区并复核导出的两个时间戳。
+
+28 个报告中没有任何完成运行时，保留该队上一份合规结果并阻止最终封榜。全部成功运行均为零通信且平均每节点最多 3 次评估时，也标记人工复核。单个函数失败仍记零，正常运行但约束全部不合格的提交可以是零分。未决项不公开内部原因，私有审计记录提供 review_no_completed_runs 或 review_minimal_activity。
+
+在 CDO_OVERRIDES 的对应阶段对象保留现有字段，按实际情况加入以下字段。所有 ID 均用字符串。审核只在异常时需要，例行同步继续自动进行。
+
+- rejected 数组填写判为无效的原始父提交 ID，保留计次。平台故障重跑用 replacements 将原始 ID 映射至同一所有者的新 ID，保留原提交时间和名额。
+- approved_activity 数组填写已审核通过的低活动量实际父提交 ID。无法据此豁免零完成运行。审批记录只放组织者私有配置。
+- 同一提交禁止混用评分版本。Test 不同版本不可同榜，启用新版 Test 时统一评分版本并检查参考项。原有 Validation 基线白名单与开赛自动切换不变。

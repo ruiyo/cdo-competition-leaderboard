@@ -6,6 +6,7 @@ from datetime import datetime,timezone
 from client import Client, Diagnostic
 from ranking import LABELS, rank, require, timestamp, validate_reports
 from progress import previews
+from review import review, check_field
 from web import publish, serve
 
 HOME=Path(__file__).resolve().parent
@@ -83,7 +84,7 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
     if options.get('auto_internal'):
         internal=track=='validation' and not final and internal_window(now,begin)
     end=timestamp(phase['end']) if phase.get('end') else None
-    if final:require(end and datetime.now(timezone.utc)>=end,'Phase has not ended')
+    if final:require(begin and end and datetime.now(timezone.utc)>=end,'Phase has not ended')
     require(not begin or not end or begin<end,'Invalid phase dates')
     roots={str(r['id']):r for r in items if r.get('parent') is None}
     groups=defaultdict(list)
@@ -131,9 +132,12 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
                     record.update(state='unresolved_report',error=detail(e))
                 else:
                     digest=reports['F1']['source_tree_sha256']
+                    issue=review(reports, rid in ov.get('approved_activity',[]))
                     name=refs.get(sid) or (BASELINES.get(digest) if owner==creator else None)
                     if early and not name:
                         record['state']='outside_phase';continue
+                    if name and issue:
+                        record['state']=issue;needs.append(sid);continue
                     if name:
                         record['state']='reference'
                         baselines[name]=dict(team_name=name,team_id='reference:'+name,submission_id=sid,is_baseline=True,reports=reports)
@@ -143,7 +147,7 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
                         try:answers=json.loads(answers)
                         except ValueError:answers={}
                     desc=answers.get('algorithm_description') if isinstance(answers,dict) else None
-                    record['state']='missing_description' if track=='test' and not (isinstance(desc,str) and desc.strip()) else 'complete'
+                    record['state']='missing_description' if track=='test' and not (isinstance(desc,str) and desc.strip()) else (issue or 'complete')
         if early and record['state']!='unresolved_report':
             record['state']='outside_phase';continue
         if record['state']=='unresolved_report':
@@ -176,7 +180,9 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
             entry.update(team_id='internal:'+name,is_baseline=False)
             selected.append(entry)
             testing_ids.add(entry['team_id'])
-    save(work/'audit.json',dict(phase_id=pid,records=audit,unresolved=needs,selected=[r['submission_id'] for r in selected]))
+    check_field(track,selected+list(baselines.values()))
+    window=dict(start=begin.isoformat() if begin else None,end=end.isoformat() if end else None)
+    save(work/'audit.json',dict(phase_id=pid,phase_window=window,records=audit,unresolved=needs,selected=[r['submission_id'] for r in selected]))
     if final:require(not needs,'Unresolved submissions; see audit.json')
     if any(a.get('state')=='unresolved_report' for a in audit):
         raise ValueError('Incomplete score download; previous page preserved; check audit.json')

@@ -2,7 +2,7 @@ import os, tempfile, unittest
 from datetime import datetime,timezone
 from pathlib import Path
 from unittest.mock import patch
-from cloud import internal_window
+from sync import internal_window
 from test_sync import Fake
 from sync import BASELINES,snapshot
 from design import render
@@ -39,9 +39,49 @@ class Internal(unittest.TestCase):
         self.assertIsNone(self.read(False)['progress'][0]['points'])
 
     def test_window(self):
+        start=datetime(2027,1,15,tzinfo=timezone.utc)
         before=datetime(2027,1,14,tzinfo=timezone.utc)
         with patch.dict(os.environ,CDO_RANKING_MODE=''):
-            self.assertTrue(internal_window(before))
-            self.assertFalse(internal_window(datetime(2027,1,15,tzinfo=timezone.utc)))
+            self.assertTrue(internal_window(before,start))
+            self.assertFalse(internal_window(start,start))
         with patch.dict(os.environ,CDO_RANKING_MODE='official'):
-            self.assertFalse(internal_window(before))
+            self.assertFalse(internal_window(before,start))
+
+    def test_preopening_allowlist_and_official_switch(self):
+        self.api.add(3,'stranger',0,ref=True)
+        self.api.add(4,'admin',0)
+        self.api.add(5,'admin',0,ref=True)['status']='Running'
+        self.api.add(6,'team',8)['created_when']='2020-01-11T00:00:00Z'
+        discover=self.api.discover
+        def shifted(*args):
+            creator,phase,teams,items=discover(*args)
+            phase['start']='2020-01-10T00:00:00Z'
+            return creator,phase,teams,items
+        self.api.discover=shifted
+        def at(day):
+            with patch('sync.datetime') as clock, patch.dict(os.environ,CDO_RANKING_MODE=''):
+                clock.now.return_value=datetime(2020,1,day,tzinfo=timezone.utc)
+                return snapshot(self.api,'validation',dict(competition_id=9,auto_internal=True),{},self.root)
+        # Add the real team only after opening.
+        later=self.api.rows[-29:]
+        del self.api.rows[-29:]
+        before=at(9)
+        self.assertTrue(before['internal'])
+        self.assertIn('Upcoming',render(before,False,['validation']))
+        self.assertIn('10 Jan 2020, 00:00 UTC',render(before,False,['validation']))
+        self.assertEqual([r['total_points'] for r in before['rows']],[55,27])
+        self.assertEqual(before['progress'],[])
+        after=at(10)
+        self.assertFalse(after['internal'])
+        self.assertIn('Reference Baseline',render(after,False,['validation']))
+        self.assertEqual(len(after['rows']),2)
+        self.api.rows.extend(later)
+        rows=at(12)['rows']
+        self.assertEqual(len(rows),3)
+        self.assertEqual((rows[0]['team_name'],rows[0]['total_points']),('team',28))
+        for row in rows[1:]:
+            self.assertTrue(row['is_baseline'])
+            self.assertIsNone(row['rank'])
+            self.assertIsNone(row['total_points'])
+            self.assertIsNone(row['functions']['F1']['points'])
+            self.assertIsNotNone(row['functions']['F2']['fitness'])

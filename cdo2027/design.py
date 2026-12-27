@@ -222,6 +222,11 @@ def render(data,root,tracks):
     internal=data.get('internal',False)
     rule='MASOIE and CCSA-DES compete separately during internal testing. Scores are unofficial.' if internal else 'Reference baselines are excluded.'
     status='Internal Testing' if internal else 'Provisional Results' if data['provisional'] else 'Final Results'
+    opening=''
+    if data.get('upcoming'):
+        status='Upcoming'
+        start=datetime.fromisoformat(data['opens_at']).astimezone(timezone.utc)
+        opening='<span>Opens '+start.strftime('%d %b %Y, %H:%M UTC')+'</span>'
     stamp=datetime.fromisoformat(data['updated'].replace('Z','+00:00')).astimezone(timezone.utc).strftime('%d %b %Y, %H:%M UTC')
     meta='<meta http-equiv="refresh" content="120">' if data['provisional'] else ''
     url='https://www.codabench.org/competitions/18987/' if track=='validation' else 'https://www.codabench.org/'
@@ -248,7 +253,7 @@ def render(data,root,tracks):
 <body><header><div class="shell between"><a class="brand" href="{home}"><span class="logo">{icon("nodes")}</span><span>IEEE CEC 2027 <b>CDO</b></span></a>
 <nav>{nav}<button id="rules">{icon('rules')} Evaluation Protocol</button><a href="{url}">Codabench {icon("link")}</a></nav></div></header>
 <main><div class="hero">{surface()}<div class="shell copy"><div class="kicker">IEEE CEC 2027 · {track.title()} Phase</div><p class="event">Black-box Consensus-based Distributed Optimization</p><h1>{title}</h1>
-<div class="meta"><span class="status">{status}</span><span class="flex">{icon('time')} Updated {stamp}</span></div></div></div>
+<div class="meta"><span class="status">{status}</span>{opening}<span class="flex">{icon('time')} Updated {stamp}</span></div></div></div>
 <div class="shell"><section aria-label="Competition statistics" class="metrics">{metrics}</section>
 <p hidden id="delay" data-time="{escape(data['updated'])}" data-active="{int(data['provisional'])}">Sync delayed · Last successful update was over 30 minutes ago. Results may be incomplete.</p>
 {'<p class="note"><b>Internal Testing</b> · MASOIE and CCSA-DES earn points after all 28 reports are verified. These standings are unofficial.</p>' if internal else ''}

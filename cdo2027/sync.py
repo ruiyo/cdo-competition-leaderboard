@@ -69,11 +69,19 @@ def identity(owner,root,teams,override):
     if orgs: return 'org:'+orgs[0],orgs[0]
     return 'user:'+owner,owner
 
+def internal_window(now,begin):
+    return (begin is not None and now < begin and
+            os.getenv('CDO_RANKING_MODE','').strip().lower() in ('','internal'))
+
 def snapshot(api,track,options,ov,private,refresh=False,final=False):
     internal=track=='validation' and not final and options.get('internal') is True
     creator,phase,teams,items=api.discover(track,options)
     pid=phase['id']; work=private/track/str(pid)
     begin=timestamp(phase['start']) if phase.get('start') else None
+    now=datetime.now(timezone.utc)
+    upcoming=bool(track=='validation' and begin and now<begin)
+    if options.get('auto_internal'):
+        internal=track=='validation' and not final and internal_window(now,begin)
     end=timestamp(phase['end']) if phase.get('end') else None
     if final:require(end and datetime.now(timezone.utc)>=end,'Phase has not ended')
     require(not begin or not end or begin<end,'Invalid phase dates')
@@ -95,9 +103,16 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
         root=roots[rid];owner=root['owner']; created=timestamp(original['created_when'])
         record=dict(root=sid,actual=rid,owner=owner,created=created.isoformat(),status=root['status'])
         audit.append(record)
+        # Pre-opening organizer runs need verification before we know their
+        # algorithm. Never admit them as competitors or pending previews.
+        early=bool(begin and created<begin and sid not in refs)
+        if early:
+            if (track!='validation' or owner!=creator or original.get('is_soft_deleted')
+                    or root.get('is_soft_deleted') or sid in ov.get('rejected',[])):
+                record['state']='outside_phase';continue
         if sid in ov.get('rejected',[]) or root.get('is_soft_deleted'):
             record['state']='rejected'
-        elif sid not in refs and ((begin and created<begin) or (end and created>=end)):
+        elif sid not in refs and end and created>=end:
             record['state']='outside_phase';continue
         else:
             children=groups[rid]
@@ -117,6 +132,8 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
                 else:
                     digest=reports['F1']['source_tree_sha256']
                     name=refs.get(sid) or (BASELINES.get(digest) if owner==creator else None)
+                    if early and not name:
+                        record['state']='outside_phase';continue
                     if name:
                         record['state']='reference'
                         baselines[name]=dict(team_name=name,team_id='reference:'+name,submission_id=sid,is_baseline=True,reports=reports)
@@ -127,6 +144,8 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
                         except ValueError:answers={}
                     desc=answers.get('algorithm_description') if isinstance(answers,dict) else None
                     record['state']='missing_description' if track=='test' and not (isinstance(desc,str) and desc.strip()) else 'complete'
+        if early and record['state']!='unresolved_report':
+            record['state']='outside_phase';continue
         if record['state']=='unresolved_report':
             needs.append(sid);continue
         if sid in refs:
@@ -178,6 +197,7 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
             row['algorithm_name']=label.strip()[:80] if isinstance(label,str) and label.strip() else None
         del row['submission_id'],row['team_id']
     return dict(phase=track,phase_id=pid,updated=datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                upcoming=upcoming,opens_at=begin.isoformat() if upcoming else None,
                 internal=internal,provisional=not final,pending_count=len(needs),rows=rows,progress=progress)
 
 def main():

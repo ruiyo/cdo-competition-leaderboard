@@ -13,7 +13,7 @@
 
 ## 2027 赛季配置
 
-验证榜在北京时间 2027-01-15 08:00 之前默认允许两种主办方基线独立计分。设置 Actions 变量 CDO_RANKING_MODE 为 official，可在下次同步提前恢复参考模式。开赛前还需在 Codabench 恢复 Validation Phase 开始时间，检查测试提交是否已排除。
+云端验证榜读取 Codabench Validation Phase 的 Start。开赛前显示 Upcoming 和 UTC 开赛时间，默认将组织者的 MASOIE 与 CCSA-DES 作为两项独立的非正式计分条目。两项基线按创建者身份及 28 份已验证报告的源码 SHA-256 识别，普通参赛者和其他组织者算法仍按赛期筛选。开赛后的首次成功同步自动保留两项基线及其指标，标注 Reference Baseline，排名与积分留空，不计入合格队伍数。设置 Actions 变量 CDO_RANKING_MODE 为 official 可提前切换至参考模式。请勿将正式 Start 改回未来时间，避免重新进入内测。
 
 新提交可选填 Public Algorithm Name。过往提交可在 CDO_OVERRIDES 的 validation 或 test 对象中增加 algorithms 映射，例如 {"algorithms":{"12345":"My Algorithm"}}。键为父提交编号字符串，值仅填写获准公开的名称。保留已有字段。系统不会从私有说明中摘取名称。
 

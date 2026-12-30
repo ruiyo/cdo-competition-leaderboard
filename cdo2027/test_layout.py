@@ -44,3 +44,24 @@ class Layout(unittest.TestCase):
                     '--user-data-dir='+folder+'/profile','--window-size='+str(width)+',900',
                     '--dump-dom',path.as_uri()],timeout=25,capture_output=True)
                 self.assertTrue(b'data-layout-pass="yes"' in proc.stdout,'Layout failed at width '+str(width))
+
+    @unittest.skipUnless(CHROME,'Chrome required for portal checks')
+    def test_portal_chrome(self):
+        from portal import pages,assets
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            assets(root)
+            for path,markup in pages(root):
+                path.parent.mkdir(exist_ok=True)
+                path.write_text(markup.replace('</body>',"""<script>
+const fits=document.documentElement.scrollWidth<=window.innerWidth+1;
+const menu=document.querySelector('.toggle');
+if(menu.offsetWidth)menu.click();
+if(fits&&document.querySelector('.links').offsetWidth&&document.querySelectorAll('.menu-boards a').length===2)
+ document.body.setAttribute('data-ok','yes');
+</script></body>"""))
+                for width in [390,1360] if path.parent==root else [390]:
+                    p=subprocess.run([CHROME,'--headless','--disable-gpu','--no-sandbox','--no-first-run',
+                        '--user-data-dir='+folder+'/chrome','--window-size='+str(width)+',900',
+                        '--dump-dom',path.as_uri()],capture_output=True,timeout=30)
+                    self.assertTrue(b'data-ok="yes"' in p.stdout,str(path))

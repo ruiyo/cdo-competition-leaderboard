@@ -38,6 +38,7 @@ class ReviewTests(unittest.TestCase):
     def test_mixed_test_versions(self):
         self.api.add(3,'Bob',4)
         for i in range(301,329):
-            self.api.values[i]['evaluation_version']='1.1'
-        with self.assertRaisesRegex(ValueError,'Rescore'):
-            self.board()
+            self.api.values[i]['evaluation_version']='1.0'
+        self.assertEqual(self.board()['pending_count'],1)
+        with self.assertRaisesRegex(ValueError,'Unresolved'):
+            self.board(True)

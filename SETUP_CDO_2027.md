@@ -30,3 +30,13 @@ Validation 的公开数据包括团队、公开算法名、已验证的逐次系
 - rejected 数组填写判为无效的原始父提交 ID，保留计次。平台故障重跑用 replacements 将原始 ID 映射至同一所有者的新 ID，保留原提交时间和名额。
 - approved_activity 数组填写已审核通过的低活动量实际父提交 ID。无法据此豁免零完成运行。审批记录只放组织者私有配置。
 - 同一提交禁止混用评分版本。Test 不同版本不可同榜，启用新版 Test 时统一评分版本并检查参考项。原有 Validation 基线白名单与开赛自动切换不变。
+
+## Portal v3.0 · 2026-12-30
+
+当前配置以本节为准。官网根目录为独立首页。两个永久榜单分别在 validation/ 和 test/ 。competition.json 配置页面日程、Codabench ID 与资源链接。时间采用 UTC，开赛前核对实际 Phase。若重建 Test，请同时更新 competition.json 和可选的 Actions 变量 CDO_TEST_ID，启动包中的说明也应同步。Test 页面在开放前仅展示日程。
+
+- 自动化继续执行现有工作流。Test 在计划开赛后启用，要求 API 明确返回 published 为 true。CDO_TEST_ID 设为 0 可停用此阶段同步。隐藏阶段有多个 phase 时还需 CDO_TEST_PHASE。Test 只接受 1.1 报告。旧版、缺少版本或来源不一致的报告需要审核，禁止手动补写版本号。不要在 Codabench 原生榜公开隐藏测评详情。
+- 参赛队前三个逻辑提交按原时间、数值编号排序，先检查限额。replacements 沿用原队伍和说明。核对已完成原子任务中的源代码摘要。原任务完全没有可用报告时，组织者审核原始程序后通过私有 CDO_OVERRIDES 对应阶段下 retry_digests 提供原 ID 到原始源码树 SHA-256 的映射，不能用重跑摘要替代原始证明。
+- 一个阶段同步失败时该阶段显示不可用，其余阶段独立更新。全部启用阶段同步失败则终止发布，保留上一版站点。手动离线核验使用本仓库 cdo2027/organizer_rank_28.py 及配套 review.py、eligibility_policy.py。离线清单按原提交填写，重跑只替换 reports，并提供 retry_of 和 original_source_sha256。不要使用旧工具发布含私有 ID 的 JSON。
+- 截止后显示 Frozen，时间窗外提交不入榜，审核期间允许截止前的在途结果补齐。确认公开终榜前从受信任设备运行 python sync.py final --track test --refresh，确保本地与云端使用相同的 API、实际 Test 编号、阶段和私有覆盖配置。审核导出后将控制台 Reviewed standings SHA256 填入 CDO_OVERRIDES 的 test.approved_final_sha256。下一次同步只有完全匹配才显示 Final。之后如结果发生变化会停止发布，待组织者重新审核。
+- 网站资源由 assets/starting-kit.zip 在构建时生成。只放可公开的参赛资料。保持工作流路径和仓库 Pages 设置不变。脚本在 cdo2027 目录使用 Python 3.10 以上运行 python -B -m unittest -q。

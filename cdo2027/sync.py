@@ -80,7 +80,7 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
     pid=phase['id']; work=private/track/str(pid)
     begin=timestamp(phase['start']) if phase.get('start') else None
     now=datetime.now(timezone.utc)
-    upcoming=bool(track=='validation' and begin and now<begin)
+    upcoming=bool(begin and now<begin)
     if options.get('auto_internal'):
         internal=track=='validation' and not final and internal_window(now,begin)
     end=timestamp(phase['end']) if phase.get('end') else None
@@ -111,10 +111,14 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
             if (track!='validation' or owner!=creator or original.get('is_soft_deleted')
                     or root.get('is_soft_deleted') or sid in ov.get('rejected',[])):
                 record['state']='outside_phase';continue
+        if sid not in refs and end and created>=end:
+            record['state']='outside_phase';continue
+        who=identity(owner,original,teams,ov.get('teams',{}))
+        # Reserve the original team's slot before fetching any Test artifacts.
+        if track=='test' and sid not in refs and who and len(by_team[who[0]])>=3:
+            record.update(team=who[0],state='over_quota');continue
         if sid in ov.get('rejected',[]) or root.get('is_soft_deleted'):
             record['state']='rejected'
-        elif sid not in refs and end and created>=end:
-            record['state']='outside_phase';continue
         else:
             children=groups[rid]
             states=[str(c['status']).lower() for c in [root]+children]
@@ -132,7 +136,33 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
                     record.update(state='unresolved_report',error=detail(e))
                 else:
                     digest=reports['F1']['source_tree_sha256']
+                    if rid!=sid:
+                        # Prefer the original signed-in organizer's verified artifacts.
+                        prior=groups[sid]
+                        expected=ov.get('retry_digests',{}).get(sid)
+                        finished=[c for c in prior if str(c['status']).lower()=='finished']
+                        if finished:
+                            try:
+                                from ranking import validate_batch
+                                seen=set()
+                                for child_id,report in api.reports([c['id'] for c in finished]):
+                                    validate_batch({report['display_label']:report},track)
+                                    seen.add(child_id)
+                                    require(report['source_tree_sha256']==digest,'Different retry source')
+                                require(seen=={c['id'] for c in finished},'Incomplete retry proof')
+                                require(expected in (None,digest),'Unexpected source')
+                                expected=digest
+                            except Exception:
+                                expected=None
+                        if expected!=digest:
+                            record['state']='review_retry_source'
                     issue=review(reports, rid in ov.get('approved_activity',[]))
+                    if record.get('state')=='review_retry_source':
+                        issue='review_retry_source'
+                    if track=='test' and any(r.get('evaluation_version')!='1.1' for r in reports.values()):
+                        issue='review_test_version'
+                    record['version']=reports['F1'].get('evaluation_version','1.0')
+                    record['completed_runs']=sum(s['run_status']=='complete' for r in reports.values() for s in r['seed_results'])
                     name=refs.get(sid) or (BASELINES.get(digest) if owner==creator else None)
                     if early and not name:
                         record['state']='outside_phase';continue
@@ -142,12 +172,12 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
                         record['state']='reference'
                         baselines[name]=dict(team_name=name,team_id='reference:'+name,submission_id=sid,is_baseline=True,reports=reports)
                         continue
-                    answers=root.get('fact_sheet_answers') or {}
+                    answers=original.get('fact_sheet_answers') or {}
                     if isinstance(answers,str):
                         try:answers=json.loads(answers)
                         except ValueError:answers={}
                     desc=answers.get('algorithm_description') if isinstance(answers,dict) else None
-                    record['state']='missing_description' if track=='test' and not (isinstance(desc,str) and desc.strip()) else (issue or 'complete')
+                    record['state']=issue or ('missing_description' if track=='test' and not (isinstance(desc,str) and desc.strip()) else 'complete')
         if early and record['state']!='unresolved_report':
             record['state']='outside_phase';continue
         if record['state']=='unresolved_report':
@@ -155,7 +185,6 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
         if sid in refs:
             if record['state']!='rejected':needs.append(sid)
             continue
-        who=identity(owner,root,teams,ov.get('teams',{}))
         if who is None:
             record['previous_state']=record['state'];record['state']='review_team';needs.append(sid);continue
         team,name=who
@@ -202,7 +231,7 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
             label=ov.get('algorithms',{}).get(sid,public)
             row['algorithm_name']=label.strip()[:80] if isinstance(label,str) and label.strip() else None
         del row['submission_id'],row['team_id']
-    return dict(phase=track,phase_id=pid,updated=datetime.now(timezone.utc).isoformat(timespec='seconds'),
+    return dict(phase=track,phase_id=pid,closed=bool(end and now>=end),updated=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                 upcoming=upcoming,opens_at=begin.isoformat() if upcoming else None,
                 internal=internal,provisional=not final,pending_count=len(needs),rows=rows,progress=progress)
 
@@ -214,7 +243,12 @@ def main():
     p.add_argument('--refresh',action='store_true')
     p.add_argument('--serve',action='store_true')
     a=p.parse_args()
-    cfg=read(HOME/'config.json')
+    from portal import C
+    cfg=read(HOME/'config.json') if (HOME/'config.json').exists() else dict(publish_dir='public',interval_seconds=900,tracks={t:C[t] for t in ('validation','test')})
+    if os.getenv('TEST_ID','').strip() not in ('','0') and 'test' in cfg['tracks']:
+        cfg['tracks']['test']['competition_id']=int(os.environ['TEST_ID'])
+    if os.getenv('TEST_PHASE') and 'test' in cfg['tracks']:
+        cfg['tracks']['test']['phase_id']=int(os.environ['TEST_PHASE'])
     dest=(HOME/cfg['publish_dir']).resolve()
     private=HOME/'private'
     require(not HOME.is_relative_to(dest) and not dest.is_relative_to(private.resolve()),'Separate the public directory')
@@ -238,7 +272,7 @@ def main():
                 if a.action=='check':
                     _,ph,teams,items=api.discover(track,options)
                     print(track,'phase',ph['id'],'participants',len(teams),'roots',sum(r.get('parent') is None for r in items),'start',ph['start'],'end',ph['end']);continue
-                ov=read(HOME/'overrides.json')[track]
+                ov=(read(HOME/'overrides.json') if (HOME/'overrides.json').exists() else json.loads(os.getenv('CDO_OVERRIDES') or '{}')).get(track,{})
                 data=snapshot(api,track,options,ov,private,a.refresh,a.action=='final')
                 publish(dest if a.action!='final' else dest/'final',data)
                 print(data['updated'],track,'phase',data['phase_id'],'rows',len(data['rows']),'pending/review',data['pending_count'],flush=True)

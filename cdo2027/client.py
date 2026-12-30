@@ -101,6 +101,8 @@ class Client:
         cid=int(options['competition_id'])
         comp=self.api(f'competitions/{cid}/')
         require(comp['id']==cid and 'collaborators' in comp,'Organizer permissions required')
+        if track=='test' and options.get('require_public') and comp.get('published') is not True:
+            raise ValueError('Test visibility must be confirmed before automated publication')
         phases=comp['phases']
         if options.get('phase_id'):
             phases=[p for p in phases if p['id']==int(options['phase_id'])]

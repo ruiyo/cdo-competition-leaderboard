@@ -18,5 +18,5 @@ def review(reports, approved=False):
 
 def check_field(track, entries):
     versions = {version(e["reports"]) for e in entries}
-    if track == "test" and len(versions) > 1:
+    if track == "test" and versions - {"1.1"}:
         raise ValueError("Rescore all Test entries under one evaluation version")

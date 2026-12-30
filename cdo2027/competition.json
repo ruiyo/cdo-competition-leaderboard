@@ -1,0 +1,9 @@
+{
+  "validation": {"competition_id":18987,"phase_id":32132,"start":"2027-01-15T00:00:00Z"},
+  "test": {"competition_id":19057,"start":"2027-05-01T00:00:00Z"},
+  "end":"2027-06-01T00:00:00Z",
+  "notification":"2027-06-15T00:00:00Z",
+  "conference":"2027-07-25T00:00:00Z",
+  "conference_end":"2027-07-28T23:59:59Z",
+  "benchmark":"https://github.com/ruiyo/cdo-competition-benchmark"
+}

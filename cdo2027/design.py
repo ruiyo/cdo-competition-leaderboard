@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from html import escape
 
 from ranking import LABELS,METRICS
+from portal import mast,footer,competition,pages,ROOT
 
 def icon(name):
     shapes={
@@ -216,7 +217,7 @@ def live(data):
 Provisional scores compare each entry with the current {field} rankings, excluding its previous result. They do not affect standings.</p></div>"""+''.join(cards)+'</section>'
 
 def render(data,root,tracks):
-    rows=data['rows'];track=data['phase'];title=track.title()+' Leaderboard'
+    rows=data['rows'];track=data['phase'];title='Official Test Leaderboard' if track=='test' else 'Validation Leaderboard'
     prefix=track+'/' if root else ''
     home='./index.html' if root else '../index.html'
     internal=data.get('internal',False)
@@ -227,13 +228,15 @@ def render(data,root,tracks):
         status='Upcoming'
         start=datetime.fromisoformat(data['opens_at']).astimezone(timezone.utc)
         opening='<span>Opens '+start.strftime('%d %b %Y, %H:%M UTC')+'</span>'
+    if data.get('closed') and data['provisional']: status='Frozen · Under verification'
+    if data.get('unavailable') and not data.get('upcoming'): status='Sync unavailable'
     stamp=datetime.fromisoformat(data['updated'].replace('Z','+00:00')).astimezone(timezone.utc).strftime('%d %b %Y, %H:%M UTC')
     meta='<meta http-equiv="refresh" content="120">' if data['provisional'] else ''
-    url='https://www.codabench.org/competitions/18987/' if track=='validation' else 'https://www.codabench.org/'
+    url=competition(track)
     base='./' if root else '../'
     nav=''.join(f'<a href="{base}{t}/index.html">{t.title()}</a>' for t in tracks if t!=track)
     metrics=''.join(f'<div class="metric"><span>{icon(key)}</span><div><strong>{v}</strong><p>{label}</p></div></div>' for key,v,label in [
-        ('teams',sum(not r['is_baseline'] for r in rows),'Ranked Teams'),('functions',28,'Functions'),('pending',data['pending_count'],'Pending Submissions')])
+        ('teams',sum(not r['is_baseline'] for r in rows),'Ranked Teams'),('functions',28,'Functions'),(('pending',data['pending_count'],'Pending Submissions') if track=='validation' else ('pending',3,'Attempts per team'))])
     search=f'<label class="flex">{icon("search")}<input type="search" placeholder="Search Teams or Algorithms" aria-label="Search Teams or Algorithms"></label>' if rows else ''
     tabs='';views=''
     if rows:
@@ -242,20 +245,23 @@ def render(data,root,tracks):
         intro='Maxima use all completed runs, including ineligible results. Each metric is evaluated separately.' if metrics_enabled else ''
         hint=['Both runs must have system disagreement D &lt; 0.001. Each value is the sum of final distances to the mean solution.',
               'Total communication cost C counts message events and transmitted individuals. Both runs require C/N ≤ 3,000,000. A dash indicates unavailable data.'] if metrics_enabled else []
-        tabs='<div class="tabs">'+''.join(f'<button aria-pressed="{str(i==0).lower()}">{n}</button>' for i,n in enumerate(['Overall Ranking','Per-Function Scores','Fitness']+more))+'</div>'
+        tabs='<div class="tabs">'+''.join(f'<button aria-pressed="{str(i==0).lower()}">{n}</button>' for i,n in enumerate(['Overall Ranking','Per-Function Scores']+(['Fitness'] if metrics_enabled else [])+more))+'</div>'
         for i,n in enumerate([intro,'Scores depend on mean fitness among eligible entries. Ineligible functions earn 0. Reference baselines display a dash.','Mean fitness over two eligible runs. Lower is better. A dash indicates an ineligible function.']+hint):
+            if not metrics_enabled and i>1:break
             note=f'<p class="note">{n}</p>' if n else ''
             views+='<section data-view'+(' hidden' if i else '')+'>'+note+leaderboard(rows,i,metrics_enabled)+'<p hidden class="empty nomatch">No matching teams.</p></section>'
     else:
         msg='Entries are being evaluated or reviewed.' if data['pending_count'] else 'Teams will appear here once their results for all 28 functions have been verified.'
+        if data.get('upcoming') and track=='test':msg='Hidden benchmark · Three attempts per team. Verified points will appear after opening.'
+        if data.get('unavailable') and not data.get('upcoming'): msg='Verified standings are temporarily unavailable. Please check again after the next sync.'
         views=f'<section class="empty">{EMPTY}<h3>Awaiting verified results</h3><p>{msg}</p><a href="{url}">View competition {icon("link")}</a></section>'
-    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{meta}<title>{title} · IEEE CEC 2027 CDO Competition</title><style>{CSS}@media(max-width:620px){{nav{{flex-wrap:wrap;justify-content:flex-end;gap:5px 12px}}.brand{{white-space:nowrap}}header .shell{{min-height:64px;height:auto;padding:10px 0}}.metric p{{font-size:11px}}.tabs{{gap:13px}}.actions{{max-width:100%}}.actions input{{width:80px}}.actions label{{min-width:0}}}}</style></head>
-<body><header><div class="shell between"><a class="brand" href="{home}"><span class="logo">{icon("nodes")}</span><span>IEEE CEC 2027 <b>CDO</b></span></a>
-<nav>{nav}<button id="rules">{icon('rules')} Evaluation Protocol</button><a href="{url}">Codabench {icon("link")}</a></nav></div></header>
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{meta}<title>{title} · IEEE CEC 2027 CDO Competition</title><style>{(ROOT/'portal.css').read_text()}{CSS}.mast a{{color:inherit}}.mast .submit{{color:white}}.mast .word{{color:#092d4a}}.mast a.current{{color:#02746b}}.foot a{{color:#87ebdd}}.boardlinks{{display:flex;flex-wrap:wrap;gap:12px 26px;margin-top:20px;align-items:center;font-size:14px;font-weight:600}}.boardlinks a,.boardlinks button{{color:#096b70}}@media(max-width:620px){{nav{{flex-wrap:wrap;justify-content:flex-end;gap:5px 12px}}.brand{{white-space:nowrap}}header .shell{{min-height:64px;height:auto;padding:10px 0}}.metric p{{font-size:11px}}.tabs{{gap:13px}}.actions{{max-width:100%}}.actions input{{width:80px}}.actions label{{min-width:0}}}}</style></head>
+<body>{mast(track)}
 <main><div class="hero">{surface()}<div class="shell copy"><div class="kicker">IEEE CEC 2027 · {track.title()} Phase</div><p class="event">Black-box Consensus-based Distributed Optimization</p><h1>{title}</h1>
 <div class="meta"><span class="status">{status}</span>{opening}<span class="flex">{icon('time')} Updated {stamp}</span></div></div></div>
 <div class="shell"><section aria-label="Competition statistics" class="metrics">{metrics}</section>
-<p hidden id="delay" data-time="{escape(data['updated'])}" data-active="{int(data['provisional'])}">Sync delayed · Last successful update was over 30 minutes ago. Results may be incomplete.</p>
+<div class="boardlinks"><button id="rules">{icon('rules')} Evaluation Protocol</button><a href="{url}">{track.title()} on Codabench ↗</a><a href="{base}{'test' if track=='validation' else 'validation'}/index.html">{'Official Test' if track=='validation' else 'Validation'} Leaderboard →</a></div>
+<p hidden id="delay"  data-time="{escape(data['updated'])}" data-active="{int(data['provisional'] and not data.get('upcoming'))}">Sync delayed · Last successful update was over 30 minutes ago. Results may be incomplete.</p>
 {'<p class="note"><b>Internal Testing</b> · MASOIE and CCSA-DES earn points after all 28 reports are verified. These standings are unofficial.</p>' if internal else ''}
 {live(data)}<div class="panel"><div class="tools between"><h2>Competition Rankings</h2><div class="actions">{search}<a href="{prefix}leaderboard.csv" download>{icon('download')} Export CSV</a><a href="{prefix}leaderboard.json">{icon('code')} Export JSON</a></div></div>
 {tabs}{views}</div>
@@ -264,11 +270,11 @@ def render(data,root,tracks):
 <p>Each function has two independent runs within 12 hours. Each node has 3,000,000 function evaluations, plus up to 3,000 to finish the last iteration.</p><p><b>Eligibility.</b> Both runs must have total disagreement below 0.001 and average communication cost per node at most 3,000,000.</p>
 <p><b>Per-Function Scores.</b> Eligible teams rank by mean Fitness, lowest first. With <i>m</i> eligible teams, rank <i>r</i> earns <i>m − r + 1</i> points. Ties share the average rank. Ineligible teams earn zero on that function.</p>
 <p><b>Overall.</b> Higher total points across 28 functions win. Ties are resolved by eligible functions, then first-place finishes including joint wins. Remaining ties share a rank. {rule}</p></dialog>
-<script>{JS}</script></body></html>'''
+{footer(base)}<script>{JS}</script></body></html>'''
 
 def update_pages(dest):
     import json
     data={t:json.loads((dest/t/'leaderboard.json').read_text(encoding='utf8')) for t in ['validation','test'] if (dest/t/'leaderboard.json').exists()}
     for track,d in data.items():
         yield dest/track/'index.html',render(d,False,data)
-    yield dest/'index.html',render(next(iter(data.values())),True,data)
+    yield from pages(dest)

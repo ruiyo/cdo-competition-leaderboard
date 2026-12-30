@@ -16,7 +16,7 @@ def fixture(track,f,fitness,digest,invalid=False):
         seeds.append(dict(seed=i,seed_index=i,nodes=20,run_status='complete',fitness=fitness,
                        communication_events_total=1,communicated_population_total=c-1,
                        communication_cost_total=c,disagreement=0,**evaluate_seed_eligibility(0,c,20)))
-    return dict(schema='cdo.multitask-scoring.v3',status='pass',independently_scored=True,
+    return dict(evaluation_version='1.1',schema='cdo.multitask-scoring.v3',status='pass',independently_scored=True,
                 phase=track,display_label='F'+str(f),task_id='t%03d'%f,nodes=20,
                 source_tree_sha256=digest,budget_per_node=3000000,task_timeout_seconds=43140,
                 seeds=[1,2],seed_results=seeds,ranking_eligibility_policy=expected_policy(),

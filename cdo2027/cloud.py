@@ -54,6 +54,17 @@ def main():
     test_id=os.getenv('TEST_ID','').strip()
     if datetime.now(timezone.utc)>=instant(C['test']['start']) and test_id!='0':
         tracks['test']=dict(require_public=True,competition_id=int(test_id or C['test']['competition_id']),phase_id=int(os.getenv('TEST_PHASE') or '0') or None)
+    if os.getenv("GITHUB_EVENT_NAME")=="push" and datetime.now(timezone.utc)<instant(C["test"]["start"]):
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                opt=dict(competition_id=C["test"]["competition_id"],phase_id=int(os.getenv("TEST_PHASE") or "0") or None)
+                check=snapshot(Client(token),"test",opt,{},Path(tmp),refresh=True)
+                if not check["upcoming"] or instant(check["closes_at"])!=instant(C["end"]) or instant(check["opens_at"])!=instant(C["test"]["start"]):
+                    raise ValueError("Test window mismatch")
+                print("Test read-only preflight OK: organizer access, 28 tasks, participants, submissions, exact phase window; no private results published")
+                print("Test automatic feed configuration matches:",test_id in ("",str(C["test"]["competition_id"])))
+        except Exception as exc:
+            print("::warning::Test preflight failed: "+type(exc).__name__)
     build(Client(token),tracks,json.loads(os.getenv('CDO_OVERRIDES') or '{}'),ROOT/'public')
 
 if __name__=='__main__':

@@ -21,17 +21,29 @@ def build(api,tracks,overrides,out):
         failures=[];results={}
         for name,options in tracks.items():
             try:
+                options=dict(options)
+                if name=='test' and options.get('auto_internal'):
+                    # Never expose a private participant feed. Before opening, only
+                    # verified organizer baselines can pass the snapshot filter.
+                    options['require_public']=now>=instant(options['official_start'])
                 ov=overrides.get(name,{})
                 approved=ov.get('approved_final_sha256') if name=='test' else None
                 data=snapshot(api,name,options,ov,tmp/'private',final=bool(approved))
                 if approved and fingerprint(data)!=approved:
                     raise ValueError('Approved standings changed; recheck before publication')
-                if name=='test' and now<instant(C['test']['start']):data=blank(name,now)
+                if name=='test' and now<instant(C['test']['start']):
+                    if not data.get('internal') or not data['upcoming']:
+                        data=blank(name,now)
+                    elif datetime.now(timezone.utc)>=instant(C['test']['start']):
+                        raise ValueError('Rebuild at phase transition')
+                    else:
+                        print('Test internal sync OK: 28 tasks, organizer allowlist only; verified baselines:',len(data['rows']))
                 if data.get('internal'):
                     for row in data['rows']:
                         if row.get('internal_baseline'):
-                            print('Internal baseline',row['team_name'],'rank',row['rank'],'valid',row['valid_functions'],'points',row['total_points'])
-                print(name,'published rows prepared:',len(data['rows']),'pending or review:',data['pending_count'])
+                            print(name,'internal baseline',row['team_name'],'rank',row['rank'],'valid',row['valid_functions'],'points',row['total_points'])
+                if name!='test' or not data['upcoming']:
+                    print(name,'published rows prepared:',len(data['rows']),'pending or review:',data['pending_count'])
                 results[name]=data
             except Exception as e:
                 if overrides.get(name,{}).get('approved_final_sha256'):raise
@@ -52,19 +64,10 @@ def main():
     if not token:sys.exit('Missing CODABENCH_API_TOKEN in Actions secrets')
     tracks={'validation':dict(C['validation'],auto_internal=True)}
     test_id=os.getenv('TEST_ID','').strip()
-    if datetime.now(timezone.utc)>=instant(C['test']['start']) and test_id!='0':
-        tracks['test']=dict(require_public=True,competition_id=int(test_id or C['test']['competition_id']),phase_id=int(os.getenv('TEST_PHASE') or '0') or None)
-    if os.getenv("GITHUB_EVENT_NAME")=="push" and datetime.now(timezone.utc)<instant(C["test"]["start"]):
-        try:
-            with tempfile.TemporaryDirectory() as tmp:
-                opt=dict(competition_id=C["test"]["competition_id"],phase_id=int(os.getenv("TEST_PHASE") or "0") or None)
-                check=snapshot(Client(token),"test",opt,{},Path(tmp),refresh=True)
-                if not check["upcoming"] or instant(check["closes_at"])!=instant(C["end"]) or instant(check["opens_at"])!=instant(C["test"]["start"]):
-                    raise ValueError("Test window mismatch")
-                print("Test read-only preflight OK: organizer access, 28 tasks, participants, submissions, exact phase window; no private results published")
-                print("Test automatic feed configuration matches:",test_id in ("",str(C["test"]["competition_id"])))
-        except Exception as exc:
-            print("::warning::Test preflight failed: "+type(exc).__name__)
+    if test_id!='0':
+        tracks['test']=dict(auto_internal=True,official_start=C['test']['start'],
+                            competition_id=int(test_id or C['test']['competition_id']),
+                            phase_id=int(os.getenv('TEST_PHASE') or '0') or None)
     build(Client(token),tracks,json.loads(os.getenv('CDO_OVERRIDES') or '{}'),ROOT/'public')
 
 if __name__=='__main__':

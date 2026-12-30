@@ -21,7 +21,12 @@ def public_copy(data):
     if track=='test':
         data['progress']=[]
         data['pending_count']=0
-        if data.get('upcoming'):data['rows']=[]
+        if data.get('upcoming') or data.get('internal'):
+            data['rows']=[r for r in data['rows']
+                          if data.get('internal') and data.get('upcoming')
+                          and r.get('internal_baseline') is True
+                          and r.get('team_name') in ('MASOIE','CCSA-DES')
+                          and r.get('algorithm_name')==r['team_name']]
         for row in data['rows']:
             for f,rec in row['functions'].items():
                 row['functions'][f]={k:rec[k] for k in ('points','rank','eligible')}

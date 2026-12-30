@@ -80,7 +80,7 @@ class Portal(unittest.TestCase):
         a=Fake('validation');a.add(1,'team',1)
         build(a,{k:dict(competition_id=9) for k in ('validation','test')},{},self.site)
         self.assertIn('team',(self.site/'validation/index.html').read_text())
-        self.assertIn('Upcoming' if stage('test',__import__('datetime').datetime.now(__import__('datetime').timezone.utc))=='Upcoming' else 'unavailable',(self.site/'test/index.html').read_text())
+        self.assertIn('Sync unavailable',(self.site/'test/index.html').read_text())
         for p in self.site.rglob('*.html'):
             s=p.read_text()
             for link in re.findall(r'(?:href|src)="([^"]+)"',s):

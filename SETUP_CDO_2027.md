@@ -33,10 +33,16 @@ Validation 的公开数据包括团队、公开算法名、已验证的逐次系
 
 ## Portal v3.0 · 2026-12-30
 
-当前配置以本节为准。官网根目录为独立首页。两个永久榜单分别在 validation/ 和 test/ 。competition.json 配置页面日程、Codabench ID 与资源链接。时间采用 UTC，开赛前核对实际 Phase。若重建 Test，请同时更新 competition.json 和可选的 Actions 变量 CDO_TEST_ID，启动包中的说明也应同步。Test 页面在开放前仅展示日程。
+当前配置以本节为准。官网根目录为独立首页。两个永久榜单分别在 validation/ 和 test/ 。competition.json 配置页面日程、Codabench ID 与资源链接。时间采用 UTC，开赛前核对实际 Phase。若重建 Test，请同时更新 competition.json 和可选的 Actions 变量 CDO_TEST_ID，启动包中的说明也应同步。Test 页面在开放前展示内部基线榜。
 
-- 自动化继续执行现有工作流。Test 在计划开赛后启用，要求 API 明确返回 published 为 true。CDO_TEST_ID 设为 0 可停用此阶段同步。隐藏阶段有多个 phase 时还需 CDO_TEST_PHASE。Test 只接受 1.1 报告。旧版、缺少版本或来源不一致的报告需要审核，禁止手动补写版本号。不要在 Codabench 原生榜公开隐藏测评详情。
+- 自动化继续执行现有工作流。Test 在开赛前自动同步内部基线。正式阶段要求 API 明确返回 published 为 true。CDO_TEST_ID 设为 0 可停用此阶段同步。隐藏阶段有多个 phase 时还需 CDO_TEST_PHASE。Test 只接受 1.1 报告。旧版、缺少版本或来源不一致的报告需要审核，禁止手动补写版本号。不要在 Codabench 原生榜公开隐藏测评详情。
 - 参赛队前三个逻辑提交按原时间、数值编号排序，先检查限额。replacements 沿用原队伍和说明。核对已完成原子任务中的源代码摘要。原任务完全没有可用报告时，组织者审核原始程序后通过私有 CDO_OVERRIDES 对应阶段下 retry_digests 提供原 ID 到原始源码树 SHA-256 的映射，不能用重跑摘要替代原始证明。
 - 一个阶段同步失败时该阶段显示不可用，其余阶段独立更新。全部启用阶段同步失败则终止发布，保留上一版站点。手动离线核验使用本仓库 cdo2027/organizer_rank_28.py 及配套 review.py、eligibility_policy.py。离线清单按原提交填写，重跑只替换 reports，并提供 retry_of 和 original_source_sha256。不要使用旧工具发布含私有 ID 的 JSON。
 - 截止后显示 Frozen，时间窗外提交不入榜，审核期间允许截止前的在途结果补齐。确认公开终榜前从受信任设备运行 python sync.py final --track test --refresh，确保本地与云端使用相同的 API、实际 Test 编号、阶段和私有覆盖配置。审核导出后将控制台 Reviewed standings SHA256 填入 CDO_OVERRIDES 的 test.approved_final_sha256。下一次同步只有完全匹配才显示 Final。之后如结果发生变化会停止发布，待组织者重新审核。
 - 网站资源由 assets/starting-kit.zip 在构建时生成。只放可公开的参赛资料。保持工作流路径和仓库 Pages 设置不变。脚本在 cdo2027 目录使用 Python 3.10 以上运行 python -B -m unittest -q。
+
+## Test 内部基线模式
+
+每轮 Pages 构建都读取 Test 19057。仅接纳由竞赛创建者在正式开赛前提交、通过全部 28 份 v1.1 报告校验且源码树摘要命中白名单的 MASOIE 和 CCSA-DES。使用 Resources 中原版 ZIP。Validation 的结果不会复用，源码修改会改变摘要。算法名称、自定义 reference 映射或其他参赛者的同名提交均不能进入内部榜。官网公开内部积分和资格状态，隐藏原始指标、提交详情和进度。空榜表示还没有符合要求的 Test 成绩。
+
+正式切换时间取 competition.json 中 Test 开始时间与平台阶段开始时间的较晚者。提前临时开放平台不会提前发布正式排名。2027-05-01 00:00 UTC 起需要在 Codabench 发布竞赛，下一次成功同步自动把白名单历史提交转为参考行，不占正式队伍名额，也不计入单函数排名。Test 的内部模式独立于 Validation 的 CDO_RANKING_MODE。CDO_TEST_ID=0 停止 Test 同步。此工作流只读取成绩，不提交算法或更改阶段。

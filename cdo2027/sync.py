@@ -80,9 +80,15 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
     pid=phase['id']; work=private/track/str(pid)
     begin=timestamp(phase['start']) if phase.get('start') else None
     now=datetime.now(timezone.utc)
+    if track=='test' and options.get('official_start'):
+        require(begin is not None,'Missing Test start')
+        # Organizer trial windows must not turn practice submissions into official entries.
+        begin=max(begin,timestamp(options['official_start']))
+        if now>=begin and options.get('auto_internal'):
+            require(options.get('require_public') is True,'Repeat with publication check')
     upcoming=bool(begin and now<begin)
     if options.get('auto_internal'):
-        internal=track=='validation' and not final and internal_window(now,begin)
+        internal=not final and (upcoming if track=='test' else internal_window(now,begin))
     end=timestamp(phase['end']) if phase.get('end') else None
     if final:require(begin and end and datetime.now(timezone.utc)>=end,'Phase has not ended')
     require(not begin or not end or begin<end,'Invalid phase dates')
@@ -96,6 +102,9 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
     for orig,new in replacements.items():
         require(orig in roots and new in roots and roots[orig]['owner']==roots[new]['owner'],'Invalid retry owner or ID')
     refs=ov.get('references',{})
+    if track=='test' and begin:
+        refs={sid:name for sid,name in refs.items() if not upcoming and sid in roots
+              and timestamp(roots[sid]['created_when'])>=begin}
     active=[]; audit=[]; needs=[]; by_team=defaultdict(list); baselines={}
     for sid,original in sorted(roots.items(),key=lambda kv:(timestamp(kv[1]['created_when']),int(kv[0]))):
         if sid in replacements.values() or sid in ov.get('ignore',[]) or original.get('is_specific_task_re_run'):
@@ -107,15 +116,17 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
         # Pre-opening organizer runs need verification before we know their
         # algorithm. Never admit them as competitors or pending previews.
         early=bool(begin and created<begin and sid not in refs)
+        if track=='test' and upcoming and not early:
+            record['state']='outside_phase';continue
         if early:
-            if (track!='validation' or owner!=creator or original.get('is_soft_deleted')
+            if (owner!=creator or original.get('is_soft_deleted')
                     or root.get('is_soft_deleted') or sid in ov.get('rejected',[])):
                 record['state']='outside_phase';continue
         if sid not in refs and end and created>=end:
             record['state']='outside_phase';continue
         who=identity(owner,original,teams,ov.get('teams',{}))
         # Reserve the original team's slot before fetching any Test artifacts.
-        if track=='test' and sid not in refs and who and len(by_team[who[0]])>=3:
+        if track=='test' and not early and sid not in refs and who and len(by_team[who[0]])>=3:
             record.update(team=who[0],state='over_quota');continue
         if sid in ov.get('rejected',[]) or root.get('is_soft_deleted'):
             record['state']='rejected'
@@ -201,6 +212,8 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
         elif record['state'] not in ('rejected','missing_description'):
             needs.append(sid)
     selected=[next(s for s in reversed(seq) if s) for seq in by_team.values() if any(seq)]
+    if track=='test' and upcoming:
+        require(not selected,'Unexpected participant before Test')
     testing_ids=set()
     if internal:
         for name in BASELINES.values():
@@ -247,6 +260,8 @@ def main():
     cfg=read(HOME/'config.json') if (HOME/'config.json').exists() else dict(publish_dir='public',interval_seconds=900,tracks={t:C[t] for t in ('validation','test')})
     if os.getenv('TEST_ID','').strip() not in ('','0') and 'test' in cfg['tracks']:
         cfg['tracks']['test']['competition_id']=int(os.environ['TEST_ID'])
+    if 'test' in cfg['tracks']:
+        cfg['tracks']['test'].setdefault('official_start',C['test']['start'])
     if os.getenv('TEST_PHASE') and 'test' in cfg['tracks']:
         cfg['tracks']['test']['phase_id']=int(os.environ['TEST_PHASE'])
     dest=(HOME/cfg['publish_dir']).resolve()

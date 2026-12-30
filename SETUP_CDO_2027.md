@@ -21,7 +21,7 @@ Validation 的公开数据包括团队、公开算法名、已验证的逐次系
 
 ## v2.3 选稿及复核
 
-每个阶段采用 Codabench phase 实际时间，左闭右开。同一秒按数值 ID 排序。用本地 sync.py once --track validation --refresh 或对应 test 命令生成私有 audit.json，其 phase_window 可复制到离线 manifest 或 roster。计划时间以 UTC 计，Validation 为 2027-01-15，Test 为 2027-05-01，均于 2027-06-01 零时截止。若平台与计划不符，开赛前在平台统一时区并复核导出的两个时间戳。
+每个阶段采用 Codabench phase 实际时间，左闭右开。同一秒按数值 ID 排序。用本地 sync.py once --track validation --refresh 或对应 test 命令生成私有 audit.json，其 phase_window 可复制到离线 manifest 或 roster。计划时间以 UTC 计，Validation 为 2027-01-14 16:00，Test 为 2027-05-01 00:00，均于 2027-05-31 16:00 UTC（北京时间 2027-06-01 零时）截止。若平台与计划不符，开赛前在平台统一时区并复核导出的两个时间戳。
 
 28 个报告中没有任何完成运行时，保留该队上一份合规结果并阻止最终封榜。全部成功运行均为零通信且平均每节点最多 3 次评估时，也标记人工复核。单个函数失败仍记零，正常运行但约束全部不合格的提交可以是零分。未决项不公开内部原因，私有审计记录提供 review_no_completed_runs 或 review_minimal_activity。
 

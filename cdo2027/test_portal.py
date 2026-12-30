@@ -76,3 +76,16 @@ class Portal(unittest.TestCase):
                 if u.fragment:self.assertIn('id="'+u.fragment+'"',f.read_text())
         for f in self.site.rglob('*.zip'):
             with zipfile.ZipFile(f) as z:self.assertIsNone(z.testzip())
+
+class Schedule(unittest.TestCase):
+    def test_live_dates(self):
+        from portal import pages
+        with tempfile.TemporaryDirectory() as d:
+            dest=Path(d)
+            (dest/'validation').mkdir()
+            (dest/'validation/leaderboard.json').write_text(json.dumps(dict(opens_at='2027-01-15T00:00:00+08:00',closes_at='2027-06-01T00:00:00+08:00')))
+            site=dict(pages(dest))
+            for f in ('index.html','participate/index.html'):
+                self.assertIn('14 Jan 2027, 16:00 UTC',site[dest/f])
+                self.assertIn('31 May 2027, 16:00 UTC',site[dest/f])
+                self.assertIn('1 May 2027, 00:00 UTC',site[dest/f])

@@ -232,7 +232,7 @@ def snapshot(api,track,options,ov,private,refresh=False,final=False):
             row['algorithm_name']=label.strip()[:80] if isinstance(label,str) and label.strip() else None
         del row['submission_id'],row['team_id']
     return dict(phase=track,phase_id=pid,closed=bool(end and now>=end),updated=datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                upcoming=upcoming,opens_at=begin.isoformat() if upcoming else None,
+                upcoming=upcoming,opens_at=window['start'],closes_at=window['end'],
                 internal=internal,provisional=not final,pending_count=len(needs),rows=rows,progress=progress)
 
 def main():

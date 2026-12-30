@@ -14,6 +14,22 @@ class Portal(unittest.TestCase):
         self.a=Fake('test')
     def board(self,ov=None,final=False):
         return snapshot(self.a,'test',{'competition_id':9},ov or {},self.path,refresh=True,final=final)
+    def test_unordered_aligned_children(self):
+        root=self.a.add(1,'Alice',2)
+        self.a.add(2,'Bob',4)
+        root['children'][:]=root['children'][-2:]+root['children'][:-2]
+        self.a.rows.reverse()
+        for i in range(101,129):
+            from test_sync import fixture
+            self.a.values[i]=fixture('test',i-100,i,'a'*64)
+        board=self.board(final=True)
+        self.assertEqual(self.a.downloads,56)
+        by_name={row['team_name']:row for row in board['rows']}
+        self.assertEqual(by_name['Bob']['total_points'],56)
+        self.assertEqual(by_name['Alice']['total_points'],28)
+        for i in range(1,29):
+            self.assertEqual(by_name['Alice']['functions']['F'+str(i)]['fitness'],100+i)
+
     def test_slots(self):
         for i in range(1,5):self.a.add(i,'Alice',i)
         self.a.values[401]['phase']='validation'

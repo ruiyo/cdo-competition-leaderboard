@@ -1,3 +1,4 @@
+from unittest.mock import patch
 import json,tempfile,unittest,zipfile,re
 from urllib.parse import urlsplit
 from pathlib import Path
@@ -78,7 +79,9 @@ class Portal(unittest.TestCase):
         self.assertEqual(stage('test',instant(C['end'])),'Closed')
     def test_isolation_and_links(self):
         a=Fake('validation');a.add(1,'team',1)
-        build(a,{k:dict(competition_id=9) for k in ('validation','test')},{},self.site)
+        with patch('cloud.datetime') as clock:
+            clock.now.return_value=instant(C['test']['start'])
+            build(a,{k:dict(competition_id=9) for k in ('validation','test')},{},self.site)
         self.assertIn('team',(self.site/'validation/index.html').read_text())
         self.assertIn('Sync unavailable',(self.site/'test/index.html').read_text())
         for p in self.site.rglob('*.html'):

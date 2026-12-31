@@ -42,8 +42,13 @@ class Trial(unittest.TestCase):
         self.add(4,key=None)['fact_sheet_answers']['public_algorithm_name']='MASOIE'
         self.add(5,'participant',None,True)
         x=self.site(override={'references':{'3':'fake','4':'CCSA-DES'}})
-        self.assertTrue(x['internal'])
-        self.assertEqual([(r['team_name'],r['total_points']) for r in x['rows']],[('CCSA-DES',56),('MASOIE',28)])
+        self.assertFalse(x['internal'])
+        self.assertTrue(x['upcoming'])
+        self.assertEqual(x['rows'],[])
+        self.assertEqual(self.api.downloads,0)
+        page=(self.home/'trial/test/index.html').read_text()
+        self.assertIn('class="status">Upcoming',page)
+        self.assertNotIn('Internal Testing',page)
         for p in (self.home/'trial/test').iterdir():
             for k in ('nonowner','participant,','"fitness"','"runs"','source_tree_sha256','seed_results','submission_id'):
                 self.assertNotIn(k,p.read_text())
@@ -60,7 +65,7 @@ class Trial(unittest.TestCase):
         for i in range(201,229):self.api.values[i].pop('evaluation_version')
         x=self.site()
         self.assertEqual((x['rows'],x['progress'],x['pending_count']),([],[],0))
-        self.assertIn('Waiting for verified Test baseline runs',(self.home/'trial/test/index.html').read_text())
+        self.assertIn('Verified points will appear after opening',(self.home/'trial/test/index.html').read_text())
     def test_fail_closed(self):
         self.assertFalse(public_copy(dict(phase='test',upcoming=True,internal=True,rows=[{'team_name':'MASOIE'}]))['rows'])
     def test_release_hashes(self):

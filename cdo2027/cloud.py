@@ -21,29 +21,22 @@ def build(api,tracks,overrides,out):
         failures=[];results={}
         for name,options in tracks.items():
             try:
-                options=dict(options)
-                if name=='test' and options.get('auto_internal'):
-                    # Never expose a private participant feed. Before opening, only
-                    # verified organizer baselines can pass the snapshot filter.
-                    options['require_public']=now>=instant(options['official_start'])
+                # Public builds always use official scoring, even for legacy configs.
+                options=dict(options,auto_internal=False,internal=False)
+                if name=='test':
+                    if now<instant(C['test']['start']):
+                        results[name]=blank(name,now)
+                        continue
+                    options['require_public']=True
+                    options['official_start']=C['test']['start']
                 ov=overrides.get(name,{})
                 approved=ov.get('approved_final_sha256') if name=='test' else None
                 data=snapshot(api,name,options,ov,tmp/'private',final=bool(approved))
                 if approved and fingerprint(data)!=approved:
                     raise ValueError('Approved standings changed; recheck before publication')
-                if name=='test' and now<instant(C['test']['start']):
-                    if not data.get('internal') or not data['upcoming']:
-                        data=blank(name,now)
-                    elif datetime.now(timezone.utc)>=instant(C['test']['start']):
-                        raise ValueError('Rebuild at phase transition')
-                    else:
-                        print('Test internal sync OK: 28 tasks, organizer allowlist only; verified baselines:',len(data['rows']))
-                if data.get('internal'):
-                    for row in data['rows']:
-                        if row.get('internal_baseline'):
-                            print(name,'internal baseline',row['team_name'],'rank',row['rank'],'valid',row['valid_functions'],'points',row['total_points'])
-                if name!='test' or not data['upcoming']:
-                    print(name,'published rows prepared:',len(data['rows']),'pending or review:',data['pending_count'])
+                if data['upcoming']:
+                    data.update(rows=[],progress=[],pending_count=0,internal=False)
+                print(name,'published rows prepared:',len(data['rows']),'pending or review:',data['pending_count'])
                 results[name]=data
             except Exception as e:
                 if overrides.get(name,{}).get('approved_final_sha256'):raise
@@ -62,11 +55,10 @@ def build(api,tracks,overrides,out):
 def main():
     token=os.environ.get('CODABENCH_API_TOKEN','').strip()
     if not token:sys.exit('Missing CODABENCH_API_TOKEN in Actions secrets')
-    tracks={'validation':dict(C['validation'],auto_internal=True)}
+    tracks={'validation':dict(C['validation'])}
     test_id=os.getenv('TEST_ID','').strip()
     if test_id!='0':
-        tracks['test']=dict(auto_internal=True,official_start=C['test']['start'],
-                            competition_id=int(test_id or C['test']['competition_id']),
+        tracks['test']=dict(competition_id=int(test_id or C['test']['competition_id']),
                             phase_id=int(os.getenv('TEST_PHASE') or '0') or None)
     build(Client(token),tracks,json.loads(os.getenv('CDO_OVERRIDES') or '{}'),ROOT/'public')
 

@@ -226,11 +226,11 @@ def render(data,root,tracks):
     status='Internal Testing' if internal else 'Provisional Results' if data['provisional'] else 'Final Results'
     opening=''
     if data.get('upcoming'):
-        status='Internal Testing' if internal and track=='test' else 'Upcoming'
+        status='Upcoming'
         start=datetime.fromisoformat(data['opens_at']).astimezone(timezone.utc)
         opening='<span>Opens '+start.strftime('%d %b %Y, %H:%M UTC')+'</span>'
     if data.get('closed') and data['provisional']: status='Frozen · Under verification'
-    if data.get('unavailable') and (track=='test' or not data.get('upcoming')): status='Sync unavailable'
+    if data.get('unavailable') and not data.get('upcoming'): status='Sync unavailable'
     stamp=datetime.fromisoformat(data['updated'].replace('Z','+00:00')).astimezone(timezone.utc).strftime('%d %b %Y, %H:%M UTC')
     meta='<meta http-equiv="refresh" content="120">' if data['provisional'] else ''
     url=competition(track)
@@ -255,7 +255,7 @@ def render(data,root,tracks):
         msg='Entries are being evaluated or reviewed.' if data['pending_count'] else 'Teams will appear here once their results for all 28 functions have been verified.'
         if internal and track=='test':msg='Waiting for verified Test baseline runs. Validation scores are not reused.'
         elif data.get('upcoming') and track=='test':msg='Hidden benchmark · Three attempts per team. Verified points will appear after opening.'
-        if data.get('unavailable') and (track=='test' or not data.get('upcoming')): msg='Verified standings are temporarily unavailable. Please check again after the next sync.'
+        if data.get('unavailable') and not data.get('upcoming'): msg='Verified standings are temporarily unavailable. Please check again after the next sync.'
         views=f'<section class="empty">{EMPTY}<h3>Awaiting verified results</h3><p>{msg}</p><a href="{url}">View competition {icon("link")}</a></section>'
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{meta}<title>{title} · IEEE CEC 2027 CDO Competition</title><style>{(ROOT/'portal.css').read_text()}{CSS}.mast a{{color:inherit}}.mast .submit{{color:white}}.mast .word{{color:#092d4a}}.mast a.current{{color:#02746b}}.foot a{{color:#87ebdd}}.boardlinks{{display:flex;flex-wrap:wrap;gap:12px 26px;margin-top:20px;align-items:center;font-size:14px;font-weight:600}}.boardlinks a,.boardlinks button{{color:#096b70}}@media(max-width:620px){{nav{{flex-wrap:wrap;justify-content:flex-end;gap:5px 12px}}.brand{{white-space:nowrap}}header .shell{{min-height:64px;height:auto;padding:10px 0}}.metric p{{font-size:11px}}.tabs{{gap:13px}}.actions{{max-width:100%}}.actions input{{width:80px}}.actions label{{min-width:0}}}}</style></head>
 <body>{mast(track)}

@@ -80,7 +80,7 @@ def serve(dest,port):
                 if name and not urlsplit(self.path).path.endswith('/'):
                     self.send_response(301);self.send_header('Location','/'+name+'/');self.end_headers();return
                 name=(name+'/' if name else '')+'index.html'
-            if not re.fullmatch(r'(?:final/)?(?:(?:(?:benchmark|participate|rules|resources|organizers)/)?index\.html|network\.svg|portal\.css|downloads/[A-Za-z0-9_.-]+\.(?:pdf|zip)|(?:validation|test)/(?:index\.html|leaderboard\.(?:json|csv)))',name):
+            if not re.fullmatch(r'(?:final/)?(?:(?:(?:benchmark|participate|rules|resources|organizers)/)?index\.html|network\.svg|ieee-cec-2027\.webp|portal\.css|downloads/[A-Za-z0-9_.-]+\.(?:pdf|zip)|(?:validation|test)/(?:index\.html|leaderboard\.(?:json|csv)))',name):
                 return self.send_error(404)
             path=dest/name
             if not path.resolve().is_relative_to(dest.resolve()) or not path.is_file():return self.send_error(404)

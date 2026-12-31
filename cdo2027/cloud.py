@@ -54,7 +54,7 @@ def build(api,tracks,overrides,out):
         for name in TRACKS:
             publish(site,results.get(name) or blank(name,now,name in failures or now>=instant(C[name]['start'])))
         allowed={str(Path(p)/'index.html') for p in PAGES}|{t+'/'+f for t in TRACKS for f in ('index.html','leaderboard.json','leaderboard.csv')}
-        allowed.update({'network.svg','portal.css'})
+        allowed.update({'network.svg','portal.css','ieee-cec-2027.webp'})
         allowed.update('downloads/'+n for n in ('starting-kit.zip','participant-guide.pdf','python-sdk.zip','cpp-sdk.zip','CEC2027_CDO_MASOIE.zip','CEC2027_CDO_CCSA-DES.zip','CEC2027_CDO_CPP_Example.zip','CEC2027_CDO_Python_Example.zip'))
         if {p.relative_to(site).as_posix() for p in site.rglob('*') if p.is_file()}!=allowed:raise ValueError('Unexpected output')
         shutil.copytree(site,out)

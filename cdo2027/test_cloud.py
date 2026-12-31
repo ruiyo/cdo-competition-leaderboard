@@ -11,7 +11,7 @@ class PagesTest(unittest.TestCase):
             build(api,{'validation':{'competition_id':9}}, {},out)
             self.assertEqual(len(list(out.rglob('index.html'))),8)
             for p in out.rglob('*.*'):
-                if p.suffix in ('.zip','.pdf'):continue
+                if p.suffix in ('.zip','.pdf','.webp'):continue
                 for key in ['source_tree_sha256','seed_results','secret@','submission_id','task_id']:
                     self.assertNotIn(key,p.read_text())
     def test_bad_archive(self):
